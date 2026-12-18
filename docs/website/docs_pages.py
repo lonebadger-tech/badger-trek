@@ -18,19 +18,22 @@ SIDEBAR = [
         ("Fixing deployed changes", "docs/fixing-changes/"),
         ("Teams and ordering", "docs/teamwork/"),
         ("Repeatables", "docs/repeatables/"),
-        ("Temporal tables and partitions", "docs/temporal-partitions/"),
+    ]),
+    ("Databases", [
+        ("SQL Server and Azure SQL", "docs/sqlserver/"),
+        ("PostgreSQL", "docs/postgresql/"),
+        ("MySQL", "docs/mysql/"),
+        ("MariaDB", "docs/mariadb/"),
+        ("Oracle", "docs/oracle/"),
+        ("SQLite", "docs/sqlite/"),
+        ("SQL Server: Always Encrypted", "docs/always-encrypted/"),
+        ("SQL Server: temporal tables and partitions", "docs/temporal-partitions/"),
     ]),
     ("Configure", [
         ("Environments", "docs/environments/"),
         ("Authentication", "docs/authentication/"),
         ("Connection settings", "docs/connections/"),
         ("Variables", "docs/variables/"),
-        ("Always Encrypted", "docs/always-encrypted/"),
-        ("PostgreSQL", "docs/postgresql/"),
-        ("MySQL", "docs/mysql/"),
-        ("MariaDB", "docs/mariadb/"),
-        ("Oracle", "docs/oracle/"),
-        ("SQLite", "docs/sqlite/"),
     ]),
     ("Operate", [
         ("Command reference", "docs/commands/"),
@@ -60,7 +63,7 @@ def link(path, label):
 
 def pages():
     return [overview(), install(), quick_start(), project(), ai(), plan(), changes(), certification(), revert(), fixing_changes(), generating(),
-            teamwork(), repeatables(), temporal_partitions(), environments(), authentication(), connections(), variables(), always_encrypted(), postgresql(), mysql(), mariadb(), oracle(), sqlite(),
+            teamwork(), repeatables(), temporal_partitions(), environments(), authentication(), connections(), variables(), always_encrypted(), sqlserver(), postgresql(), mysql(), mariadb(), oracle(), sqlite(),
             commands(), ci_cd(), bundles(), drift(), baseline(), importing(), upgrading(), converting(), journal(), troubleshooting(), extending()]
 
 
@@ -76,8 +79,23 @@ def overview():
   <li><strong>The plan decides the order.</strong> <code>trek.plan</code> lists changes one per line. Git merges it without conflicts. {link("docs/plan/", "The plan")}</li>
   <li><strong>Everything is hashed.</strong> Each change has a SHA-256 hash, and each position in the plan a chain hash over everything before it. Identical head hash, identical history. {link("docs/certification/", "Hash certification")}</li>
   <li><strong>Down is real.</strong> The database stores the revert script at deploy time and uses it to roll back. {link("docs/revert/", "Revert")}</li>
-  <li><strong>Environments hold the differences.</strong> Servers, identities, variables and encryption keys differ per environment; change scripts do not. {link("docs/environments/", "Environments")}</li>
+  <li><strong>Environments hold the differences.</strong> Servers, identities, variables and encryption keys differ per environment; change scripts do not. There is no fixed set: define as many environments as your pipeline has and name them as your team does (dev, integration, qa, uat, staging, preprod, prod or anything else). Protection and fix-forward come from each environment's settings, not its name. {link("docs/environments/#names", "Environments")}</li>
 </ol>
+
+<h2 id="ai">Designed with AI in mind</h2>
+<p>trek was designed for a world where much of the SQL in a repository is drafted by an AI assistant and reviewed by a person. The same choices that make it safe for a team make it safe for an assistant:</p>
+<ul>
+  <li><strong>Everything is plain text in the repository.</strong> A change is a folder of <code>.sql</code> files and the order is a line in <code>trek.plan</code>. An assistant reads and writes them like any other code: no hidden state, no generated model, no binary project file.</li>
+  <li><strong>Names, not version numbers.</strong> Two assistants (or an assistant and a colleague) working on separate branches can't both pick <code>V12</code>. Named changes and a plan that git merges line by line mean parallel work doesn't collide.</li>
+  <li><strong>Every change can be undone and checked.</strong> A change has a revert script, required by default, and an optional verify script that fails when the change didn't take effect. What an assistant writes can be rolled back from the scripts stored in the database, even after its branch is gone.</li>
+  <li><strong>Mistakes are caught before a database is involved.</strong> <code>trek plan check</code> needs no connection: it lints each SQL dialect and reports missing reverts, undefined variables and plan errors, and every lint finding with its code, file and line. With <code>--json</code> the assistant gets that as data and fixes its own work.</li>
+  <li><strong>History can't be quietly rewritten.</strong> Every deployed change is certified by SHA-256 and a hash chain over the plan, so an assistant that edits a change that has already been deployed is flagged as <em>edited after deploy</em>, instead of slipping through.</li>
+  <li><strong>The rules travel with the project.</strong> <code>trek init</code> writes an <code>AGENTS.md</code> for the project's database, <code>trek ai-guide</code> prints the full guide for the installed version, and every page of this site is also Markdown, listed in <a href="/llms.txt">llms.txt</a>.</li>
+  <li><strong>Built for tools, not only terminals.</strong> <code>--json</code> output on stdout, messages on stderr and exit codes for scripted checks; commands that would need confirmation fail with a clear message in non-interactive runs instead of waiting for input; a misspelled setting in <code>trek.yaml</code> is an error, not a silent default.</li>
+  <li><strong>CLI or MCP, your choice.</strong> Assistants that run commands use the CLI as it is. <code>trek mcp</code> offers the same work as tools for clients that prefer them, and it never connects to a database.</li>
+  <li><strong>People stay in charge of databases.</strong> Protected environments make you type the environment's name (or pass <code>--yes</code>) before a deploy, environments like production can refuse reverts, and <code>AGENTS.md</code> tells assistants not to deploy or revert unless asked.</li>
+</ul>
+<p>{link("docs/ai/", "AI assistants")} shows how to set up Claude Code, Cursor, VS Code and others.</p>
 
 <h2>Where to start</h2>
 <ul>
@@ -89,6 +107,7 @@ def overview():
 </ul>
 
 <h2>Supported databases</h2>
+<p>Every feature on these pages (the plan, hash certification, revert, environments, variables, repeatables, bundles, drift detection, generated changes, imports and the AI tooling) works on every database below; what differs, such as how scripts are split and whether DDL can be rolled back, is on each database's page. {link("docs/sqlserver/", "SQL Server and Azure SQL")} · {link("docs/postgresql/", "PostgreSQL")} · {link("docs/mysql/", "MySQL")} · {link("docs/mariadb/", "MariaDB")} · {link("docs/oracle/", "Oracle")} · {link("docs/sqlite/", "SQLite")}</p>
 <p>SQL Server 2019 and later (on Windows, Linux and containers, LocalDB included), Azure SQL Database and Azure SQL Managed Instance. PostgreSQL 15 and later. MySQL 8.4 and 9.7 and MariaDB 10.11, 11.4, 11.8 and 12.3 (the LTS releases; see {link("docs/mysql/", "MySQL")} and {link("docs/mariadb/", "MariaDB")}). Oracle Database 19c and 26ai ({link("docs/oracle/", "Oracle")}). SQLite 3.26 and later: trek runs the engine built into it, and the scripts it generates also run on the older SQLite that other programs open your database with ({link("docs/sqlite/#versions", "SQLite versions")}). The engine is vendor-neutral, so other databases can be added as providers ({link("docs/extending/", "Library and providers")}).</p>
 """)
 
@@ -107,34 +126,44 @@ trek --version''')}
 {sh('''trek --help
 trek doctor -C path/to/project -e dev     # configuration, sign-in, connection, journal''')}
 
+<p>One install covers every database: the drivers for SQL Server, PostgreSQL, MySQL, MariaDB and Oracle and the SQLite engine are built in. There are no client tools to install (no sqlcmd, psql, mysql client or SQL*Plus).</p>
+
 <h2>Platform notes</h2>
 <ul>
   <li><strong>macOS:</strong> binaries are signed ad hoc but not notarized; clear the quarantine flag once with <code>xattr -d com.apple.quarantine trek</code>.</li>
-  <li><strong>Linux:</strong> Kerberos (integrated) authentication needs the system GSSAPI library. Entra interactive sign-in caches tokens with libsecret; without it, use device code or set <code>entra.allowUnencryptedTokenCache</code>.</li>
-  <li><strong>Windows:</strong> Windows authentication uses SSPI; the Windows certificate store, CNG and CSP key stores for Always Encrypted are available.</li>
+  <li><strong>Linux:</strong> Kerberos (integrated) sign-in to SQL Server or PostgreSQL needs the system GSSAPI library. Entra interactive sign-in caches tokens with libsecret; without it, use device code or set <code>entra.allowUnencryptedTokenCache</code>. On systems older than glibc 2.33 trek uses the system's SQLite ({link("docs/sqlite/#versions", "SQLite versions")}).</li>
+  <li><strong>Windows:</strong> Windows authentication to SQL Server uses SSPI; the Windows certificate store, CNG and CSP key stores for Always Encrypted are available.</li>
 </ul>
 """)
 
 
 def quick_start():
     return doc("docs/quick-start/", "Quick start", "From an empty folder to a certified database in ten minutes.", f"""
-<p>You need a SQL Server you can reach. A local container works:</p>
-{sh('''docker run -d --name sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="Your_str0ng_password" -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
-export TREK_LOCAL_PASSWORD="Your_str0ng_password"''')}
+<p>Pick a database. SQLite needs nothing at all: trek has the engine built in and the database is a file. For SQL Server, PostgreSQL, MySQL, MariaDB or Oracle, a local container works. Set the password first: the <code>local</code> environment that <code>trek init</code> writes reads it from <code>TREK_LOCAL_PASSWORD</code>.</p>
+{sh('''export TREK_LOCAL_PASSWORD="Your_str0ng_password"
+
+# one of these (SQLite needs none)
+docker run -d -p 5432:5432 -e POSTGRES_PASSWORD="$TREK_LOCAL_PASSWORD" -e POSTGRES_DB=mydatabase postgres:18
+docker run -d -p 3306:3306 -e MYSQL_ROOT_PASSWORD="$TREK_LOCAL_PASSWORD" -e MYSQL_DATABASE=mydatabase mysql:8.4
+docker run -d -p 3306:3306 -e MARIADB_ROOT_PASSWORD="$TREK_LOCAL_PASSWORD" -e MARIADB_DATABASE=mydatabase mariadb:11.8
+docker run -d -p 1521:1521 -e ORACLE_PASSWORD="$TREK_LOCAL_PASSWORD" -e APP_USER=myapp -e APP_USER_PASSWORD="$TREK_LOCAL_PASSWORD" gvenzl/oracle-free:23-slim-faststart
+docker run -d -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$TREK_LOCAL_PASSWORD" mcr.microsoft.com/mssql/server:2025-latest
+#   SQL Server: then create the database, e.g. CREATE DATABASE MyDatabase in SSMS or sqlcmd''')}
 
 <h2>1. Create a project</h2>
-{sh('''trek init -C db
+{sh('''trek init -C db --provider postgresql    # or sqlserver, mysql, mariadb, oracle, sqlite
 cd db''')}
-<p>This writes <code>trek.yaml</code>, an empty <code>trek.plan</code>, the <code>changes/</code>, <code>repeatable/</code> and <code>environments/</code> folders, and a <code>.gitattributes</code> rule that lets git merge the plan. Edit the <code>local</code> environment in <code>trek.yaml</code> so <code>database:</code> names a database that exists.</p>
+<p>This writes <code>trek.yaml</code> with a <code>local</code> environment for that database, an empty <code>trek.plan</code>, the <code>changes/</code>, <code>repeatable/</code> and <code>environments/</code> folders, an <code>AGENTS.md</code> for AI assistants, and a <code>.gitattributes</code> rule that lets git merge the plan. Check that the <code>local</code> environment in <code>trek.yaml</code> names your database.</p>
 
 <h2>2. Add a change</h2>
 {sh('''trek add create-customer''')}
-{sql('''CREATE TABLE dbo.Customer (
-    Id int IDENTITY NOT NULL CONSTRAINT PK_Customer PRIMARY KEY,
-    Name nvarchar(200) NOT NULL
+<p>This SQL runs as it is on all six databases. Real projects use each database's own SQL; the {link("examples/", "Examples")} and each database's page show it.</p>
+{sql('''CREATE TABLE customer (
+    id integer NOT NULL PRIMARY KEY,
+    name varchar(200) NOT NULL
 );''', "changes/create-customer/deploy.sql")}
-{sql('''DROP TABLE dbo.Customer;''', "changes/create-customer/revert.sql")}
-{sql('''IF OBJECT_ID(N'dbo.Customer', N'U') IS NULL THROW 50000, N'Customer missing', 1;''', "changes/create-customer/verify.sql")}
+{sql('''DROP TABLE customer;''', "changes/create-customer/revert.sql")}
+{sql('''SELECT id, name FROM customer WHERE 1 = 0;   -- fails if the table is missing''', "changes/create-customer/verify.sql")}
 
 <h2>3. Check, then deploy</h2>
 {sh('''trek plan check          # no database needed: plan, folders, lint, variables
@@ -145,7 +174,7 @@ trek deploy''')}
 <h2>4. Look at the result</h2>
 {sh('''trek status''')}
 {code('''environment    local
-target         sqlserver://localhost:1433/App
+target         postgresql://localhost:5432/mydatabase
   + create-customer                          2026-11-03 18:03Z you
 
 database head  0e21ef9c72f3
@@ -162,7 +191,7 @@ trek log                    # who did what, when, from where''')}
 
 <h2>Next</h2>
 <ul>
-  <li>Add a test and a production environment: {link("docs/environments/", "Environments")}.</li>
+  <li>Add the rest of your environments, as many as you have and named as you like (qa, staging, preprod, prod ...): {link("docs/environments/", "Environments")}.</li>
   <li>Sign in with Entra ID: {link("docs/authentication/", "Authentication")}.</li>
   <li>Commit <code>db/</code> to git and add <code>trek plan check</code> to CI: {link("docs/ci-cd/", "CI/CD")}.</li>
 </ul>
@@ -186,6 +215,7 @@ def project():
   environments/
     <environment>/              repeatable scripts for one environment only
       seed.sql''')}
+<p>Environments are whatever <code>trek.yaml</code> defines, with any names: <code>environments/qa/</code>, <code>environments/staging/</code> and so on exist only for the environments that need scripts of their own.</p>
 <p>Pass the project folder with <code>-C</code> / <code>--project</code> (default: the current folder).</p>
 
 <h2>Rules trek checks</h2>
@@ -312,29 +342,42 @@ def changes():
 <tr><td><code>verify.sql</code></td><td>After deploy, and in <code>trek verify</code></td><td>Raise an error if the change is not in effect.</td></tr>
 </table>
 
-<h2>Batches</h2>
-<p>Scripts are split into batches on lines that contain only <code>GO</code> (optionally <code>GO 5</code> to repeat, and a trailing <code>-- comment</code>), the way SSMS and sqlcmd do. <code>GO</code> inside comments (including nested <code>/* */</code>), strings and bracketed names is ignored.</p>
+<h2>How scripts are split</h2>
+<p>trek splits each script the way that database's own command-line client does, so scripts written for those tools run as they are:</p>
+<table>
+<tr><th>Database</th><th>Splits on</th></tr>
+<tr><td>{link("docs/sqlserver/#batches", "SQL Server")}</td><td>Lines holding only <code>GO</code>, as SSMS and sqlcmd do</td></tr>
+<tr><td>{link("docs/postgresql/#psql", "PostgreSQL")}</td><td><code>;</code>, as psql does (not inside <code>$$</code> bodies); psql meta-commands such as <code>\\i</code> and <code>\\set</code> work</td></tr>
+<tr><td>{link("docs/mysql/#delimiter", "MySQL")} and {link("docs/mariadb/", "MariaDB")}</td><td><code>;</code>, with <code>DELIMITER</code> around stored program bodies, as the <code>mysql</code> client does</td></tr>
+<tr><td>{link("docs/oracle/#scripts", "Oracle")}</td><td><code>;</code>, and a line holding only <code>/</code> after a PL/SQL block, as SQL*Plus and SQLcl do</td></tr>
+<tr><td>{link("docs/sqlite/", "SQLite")}</td><td><code>;</code>, as the <code>sqlite3</code> shell does (not inside trigger bodies)</td></tr>
+</table>
 
 <h2>Transactions</h2>
-<p>By default a change runs in one transaction: every batch of <code>deploy.sql</code>, then <code>verify.sql</code>, then the journal row. Any error rolls back all of it and records a <code>fail</code> event; the database is as it was.</p>
-<p>Some statements cannot run in a transaction. Mark those changes <code>!notx</code>: batches then run one after another without a transaction, and the journal row is written only after the last succeeds. Write such scripts so they can be re-run (<code>IF NOT EXISTS</code>), because a failure can leave partial work.</p>
+<p>By default a change runs in one transaction: every statement of <code>deploy.sql</code>, then <code>verify.sql</code>, then the journal row. Any error rolls back all of it and records a <code>fail</code> event; the database is as it was. That holds on SQL Server, PostgreSQL and SQLite, whose DDL is transactional.</p>
+<p><strong>MySQL, MariaDB and Oracle</strong> commit DDL as it runs, so there their changes run without a transaction: a change that fails part-way keeps what already ran, and is recorded only when all of it has run. Keep each change small there, use <code>IF [NOT] EXISTS</code> where the database has it, and write a verify script.</p>
+<p>Some statements cannot run in a transaction anywhere (<code>CREATE INDEX CONCURRENTLY</code>, <code>ALTER DATABASE</code>, <code>VACUUM</code> ...). Mark those changes <code>!notx</code>: statements then run one after another without a transaction, and the journal row is written only after the last succeeds. Write such scripts so they can be re-run (<code>IF NOT EXISTS</code>), because a failure can leave partial work.</p>
 
 <h2>Linter</h2>
-<p>On SQL Server, scripts are parsed with Microsoft's T-SQL parser before anything runs ({link("docs/postgresql/#linter", "PostgreSQL's checks")} are on its own page). <code>plan check</code> and <code>deploy</code> report:</p>
+<p>Before anything runs, <code>plan check</code> and <code>deploy</code> lint every script for its database: on SQL Server with Microsoft's T-SQL parser, on the others with checks for that database's rules. Each finding has a code, a file and a line.</p>
 <table>
-<tr><th>Code</th><th>Severity</th><th>Finding</th></tr>
-<tr><td><code>TREK001</code></td><td>Error</td><td>Statement cannot run in a transaction (ALTER/CREATE/DROP DATABASE, BACKUP, RESTORE, full-text catalog and index DDL, RECONFIGURE, resumable online index) and the change is not <code>!notx</code>.</td></tr>
-<tr><td><code>TREK002</code></td><td>Error</td><td><code>USE</code>: trek deploys to the environment's database; switching databases inside a script breaks that.</td></tr>
-<tr><td><code>TREK003</code></td><td>Warning</td><td>Explicit <code>BEGIN TRANSACTION</code> inside a transactional change. A <code>ROLLBACK</code> there would abort trek's transaction.</td></tr>
-<tr><td><code>TREK004</code></td><td>Warning</td><td><code>SYSTEM_VERSIONING = OFF</code> for a table that the same script neither turns back on nor drops, so it would stop recording history.</td></tr>
-<tr><td><code>TREK000</code></td><td>Warning</td><td>The script did not parse; lint skipped (SQL Server may still accept it).</td></tr>
+<tr><th>Code</th><th>Databases</th><th>Finding</th></tr>
+<tr><td><code>TREK000</code></td><td>SQL Server</td><td>The script did not parse; lint skipped (SQL Server may still accept it).</td></tr>
+<tr><td><code>TREK001</code></td><td>All</td><td>A statement cannot run in a transaction and the change is not <code>!notx</code>.</td></tr>
+<tr><td><code>TREK002</code></td><td>SQL Server</td><td><code>USE</code>: trek deploys to the environment's database; switching databases inside a script breaks that.</td></tr>
+<tr><td><code>TREK003</code></td><td>All</td><td><code>BEGIN</code>, <code>COMMIT</code> or <code>ROLLBACK</code> inside a transactional change: it would end trek's transaction.</td></tr>
+<tr><td><code>TREK004</code></td><td>SQL Server</td><td><code>SYSTEM_VERSIONING = OFF</code> for a table that the same script neither turns back on nor drops.</td></tr>
+<tr><td><code>TREK005</code></td><td>PostgreSQL, MySQL, MariaDB, Oracle, SQLite</td><td>A client command trek cannot run (psql <code>\\connect</code>, mysql <code>source</code>, SQL*Plus <code>@file</code>, sqlite3 <code>.read</code>), or a stored program body without its <code>DELIMITER</code> or <code>/</code> line.</td></tr>
+<tr><td><code>TREK007</code></td><td>PostgreSQL</td><td>An enum value added with <code>ADD VALUE</code> is used in the same change.</td></tr>
+<tr><td><code>TREK008</code></td><td>Oracle, SQLite</td><td>SQL newer than <code>oracle.minVersion</code> or <code>sqlite.minVersion</code>.</td></tr>
+<tr><td><code>TREK009</code></td><td>MySQL, MariaDB, Oracle</td><td><code>USE</code> or <code>ALTER SESSION SET CURRENT_SCHEMA</code> sends the rest of the change elsewhere.</td></tr>
 </table>
 
 <h2>Immutability</h2>
 <p>Once a change is deployed anywhere, treat its scripts as frozen. If its hash in your working copy differs from the hash a database recorded, <code>status</code> marks it <em>edited after deploy</em> and <code>deploy</code> refuses to continue. To change behaviour, add a new change. Whitespace counts; only BOMs and line endings are normalized.</p>
 
 <h2>Output</h2>
-<p>Messages from <code>PRINT</code> and low-severity <code>RAISERROR</code> appear with <code>-v</code>.</p>
+<p>Messages a script prints (SQL Server's <code>PRINT</code>, PostgreSQL's <code>RAISE NOTICE</code>, Oracle's <code>DBMS_OUTPUT</code> ...) appear with <code>-v</code>.</p>
 """)
 
 
@@ -444,7 +487,7 @@ def generating():
 {sh('''trek add customer-phone --from-diff                 # compare 'local' with the plan, write the change
 trek add customer-phone --from-diff --dry-run       # print the deploy script, write nothing
 trek add customer-phone --from-diff --shadow-env docker -n "phone numbers"''')}
-<p>Change your development database however you like (SSMS, Azure Data Studio, pgAdmin, DBeaver, a table designer, a script), then run <code>trek add &lt;name&gt; --from-diff</code>. trek:</p>
+<p>Change your development database however you like (SSMS, pgAdmin, MySQL Workbench, SQL Developer, DBeaver, DB Browser for SQLite, a table designer, a script), then run <code>trek add &lt;name&gt; --from-diff</code>. trek:</p>
 <ol>
   <li>checks that the database has exactly a prefix of the plan deployed, in order (otherwise the comparison would include unrelated differences);</li>
   <li>creates a temporary <strong>shadow database</strong> on the same server and deploys the plan to it, as far as your database has it, with your environment's variables and keys;</li>
@@ -452,7 +495,7 @@ trek add customer-phone --from-diff --shadow-env docker -n "phone numbers"''')}
   <li>appends the change to <code>trek.plan</code>, marks it <code>!notx</code> if needed, and records it as applied in your database, which already has it (<code>--no-record</code> to skip);</li>
   <li>drops the shadow database (<code>--keep-shadow</code> to look at it).</li>
 </ol>
-<p>Everything is read from the database's own catalog with the same driver trek already uses (no pg_dump, no SqlPackage): nothing else to install, on any OS. SQL Server and PostgreSQL both generate changes.</p>
+<p>Everything is read from the database's own catalog with the same driver trek already uses (no SqlPackage, pg_dump, mysqldump or Data Pump): nothing else to install, on any OS. It works on all six databases; what each one scripts is below, and on the {link("docs/mysql/#generating", "MySQL")}, {link("docs/mariadb/", "MariaDB")} and {link("docs/oracle/#generating", "Oracle")} pages.</p>
 {sql('''-- Deploy customer-phone: generated by Badger Trek from 'local'. Review before committing.
 --   + column dbo.Customer.Phone varchar(30)
 --   + index dbo.Customer.IX_Customer_Phone
@@ -463,7 +506,7 @@ GO
 CREATE NONCLUSTERED INDEX [IX_Customer_Phone] ON [dbo].[Customer] ([Phone]) WHERE ([Phone] IS NOT NULL);
 GO''', "changes/customer-phone/deploy.sql")}
 
-<h2>What is scripted</h2>
+<h2>On SQL Server</h2>
 <table>
 <tr><th>Objects</th><th>Changes</th></tr>
 <tr><td>Schemas, tables, columns</td><td>Create and drop; add, drop and alter columns (type, length, nullability, collation, masking); defaults; a column replaced by one with the same definition becomes a rename (<code>sp_rename</code>)</td></tr>
@@ -532,14 +575,16 @@ COMMIT;
 PRAGMA foreign_keys = ON;''', "changes/customer-full-name/deploy.sql")}
 <p>Virtual tables (FTS5, R*Tree) are dropped and created again when their definition changes, which loses their rows: the output says so.</p>
 
+<h2>On MySQL, MariaDB and Oracle</h2>
+<p>Tables change with <code>ALTER TABLE</code>, foreign keys are added after every table exists, and views, routines and triggers are created again ({link("docs/mysql/#generating", "MySQL and MariaDB")}: without <code>DEFINER</code> and with a <code>DELIMITER</code> where needed; {link("docs/oracle/#generating", "Oracle")}: with <code>CREATE OR REPLACE</code> and a <code>/</code> line).</p>
+
 <h2>Warnings instead of guesses</h2>
 <p>Some edits cannot be scripted safely from two catalogs. They are listed at the top of <code>deploy.sql</code> and in the output, and left for you to write:</p>
 <ul>
   <li><strong>Data loss</strong>: dropped tables and columns, narrowed types. The output says <code>WITH DATA LOSS</code>.</li>
   <li>Adding a <code>NOT NULL</code> column without a default to a table with rows; making a column <code>NOT NULL</code> while rows hold NULL.</li>
-  <li>Changes that need a table rebuild: identity, sparse, ROWGUIDCOL or encryption settings, column order, moving to another filegroup or partition scheme.</li>
-  <li>Turning system versioning on or off; changing a partition function's type or direction; XML, spatial and full-text indexes.</li>
-  <li>A rename is only a guess: check that a column scripted with <code>sp_rename</code> really was renamed.</li>
+  <li>On SQL Server: changes that need a table rebuild (identity, sparse, ROWGUIDCOL or encryption settings, column order, moving to another filegroup or partition scheme), turning system versioning on or off, changing a partition function's type or direction, and XML, spatial and full-text indexes. Each database's own cases are listed above and on its page.</li>
+  <li>A rename is only a guess: check that a column scripted as a rename (<code>sp_rename</code>, <code>RENAME COLUMN</code>) really was renamed.</li>
   <li>Values of this environment's variables in the SQL, such as <code>reporting_local</code> for <code>{{schemas.reporting}}</code>: replace them with the variable if they differ per environment.</li>
 </ul>
 
@@ -547,12 +592,12 @@ PRAGMA foreign_keys = ON;''', "changes/customer-full-name/deploy.sql")}
 <p>Views, procedures, functions and triggers (on PostgreSQL: views, materialized views, functions and procedures; on SQLite: views and triggers) that a repeatable script defines are maintained in that script, so they are never put in a change: the output tells you to edit the repeatable. The trek journal, and other tools' journals (<code>flyway_schema_history</code>, <code>SchemaVersions</code>, grate's and RoundhousE's schemas, <code>__EFMigrationsHistory</code>) are left out; add your own with <code>--exclude audit.*</code>.</p>
 
 <h2>The shadow database</h2>
-<p>It is created next to your database with <code>CREATE DATABASE</code> and dropped afterwards, so the login needs that right. On Azure SQL Database a new database takes a minute and is billed while it exists: use <code>--shadow-env</code> to build it on another server, such as a local SQL Server or PostgreSQL container. On PostgreSQL the shadow is created through the server's <code>postgres</code> database, so the role needs <code>CREATEDB</code>. On SQLite it is a file in the temp folder. The shadow uses your environment's variables and Always Encrypted keys, so it matches your database except for your edits.</p>
+<p>It is created next to your database and dropped afterwards, so the login needs that right: <code>CREATE DATABASE</code> on SQL Server and MySQL or MariaDB, <code>CREATEDB</code> on PostgreSQL (the shadow is created through the server's <code>postgres</code> database), and <code>CREATE USER</code> on Oracle, where the shadow is a temporary user. On SQLite it is a file in the temp folder. A deploy login often lacks those rights, and on Azure SQL Database a new database takes a minute and is billed while it exists: use <code>--shadow-env</code> to build it on another server, such as a local container of the same database. The shadow uses your environment's variables and Always Encrypted keys, so it matches your database except for your edits.</p>
 
 <h2>Comparing any two databases</h2>
 {sh('''trek diff-schema -e test --against prod                    # what differs
 trek diff-schema -e test --against prod --script sync.sql   # SQL that turns test into prod''')}
-<p>The same scripter writes a one-off script between two live databases, for example to bring a drifted database back in line. It is not a change: review it, and run it yourself or turn it into one.</p>
+<p>The same scripter, on every database, writes a one-off script between two live databases, for example to bring a drifted database back in line. It is not a change: review it, and run it yourself or turn it into one.</p>
 """)
 
 
@@ -571,7 +616,7 @@ def teamwork():
 <p>Production databases only ever see the merged plan, in order, so they certify. Bring a dev database back to plan order with <code>trek rebase --to &lt;last common change&gt;</code>. Override per run with <code>--ordering strict|dependency</code>.</p>
 
 <h2>Concurrent deploys</h2>
-<p>Deploy, revert, baseline and provisioning hold an exclusive lock on the database for the whole run (<code>sp_getapplock</code>, session-owned, works on Azure SQL). A second pipeline waits up to <code>lockTimeoutSeconds</code> (default 300) and then fails with a message naming the lock. Read-only commands (<code>status</code>, <code>verify</code>, <code>log</code>) do not take the lock.</p>
+<p>Deploy, revert, baseline and provisioning hold an exclusive lock on the database for the whole run, using what each database offers: <code>sp_getapplock</code> on SQL Server and Azure SQL, an advisory lock on PostgreSQL, a named lock (<code>GET_LOCK</code>) on MySQL and MariaDB, a row in <code>TREK_LOCK</code> held by a second connection on Oracle, and a lock file next to the database on SQLite. A second pipeline waits up to <code>lockTimeoutSeconds</code> (default 300) and then fails with a message naming the lock. Read-only commands (<code>status</code>, <code>verify</code>, <code>log</code>) do not take the lock.</p>
 
 <h2>Recommended workflow</h2>
 <ol>
@@ -585,16 +630,26 @@ def teamwork():
 
 def repeatables():
     return doc("docs/repeatables/", "Repeatables", "Views, procedures, functions and environment-only scripts that re-run when they change.", f"""
-<p>Objects that are defined rather than migrated, such as views, stored procedures, functions and triggers, belong in <code>repeatable/</code>. Write them with <code>CREATE OR ALTER</code>. After the changes in a deploy, trek applies every repeatable whose hash differs from the one it last applied, each in its own transaction.</p>
+<p>Objects that are defined rather than migrated, such as views, stored procedures, functions and triggers, belong in <code>repeatable/</code>. Write each so it can run again over the previous definition:</p>
+<table>
+<tr><th>Database</th><th>Write</th></tr>
+<tr><td>SQL Server</td><td><code>CREATE OR ALTER VIEW</code>, <code>PROCEDURE</code>, <code>FUNCTION</code>, <code>TRIGGER</code></td></tr>
+<tr><td>PostgreSQL</td><td><code>CREATE OR REPLACE VIEW</code>, <code>FUNCTION</code>, <code>PROCEDURE</code>; <code>DROP ... IF EXISTS</code> first when a signature or a view's columns change</td></tr>
+<tr><td>MySQL</td><td><code>CREATE OR REPLACE VIEW</code>; <code>DROP PROCEDURE/FUNCTION/TRIGGER IF EXISTS</code>, then <code>CREATE</code> inside <code>DELIMITER</code> lines</td></tr>
+<tr><td>MariaDB</td><td><code>CREATE OR REPLACE</code> for views and stored programs</td></tr>
+<tr><td>Oracle</td><td><code>CREATE OR REPLACE</code>, with a <code>/</code> line after each PL/SQL object</td></tr>
+<tr><td>SQLite</td><td><code>DROP VIEW IF EXISTS</code> / <code>DROP TRIGGER IF EXISTS</code>, then <code>CREATE</code></td></tr>
+</table>
+<p>After the changes in a deploy, trek applies every repeatable whose hash differs from the one it last applied, each in its own transaction.</p>
 
 <h2>Order</h2>
 <p>Repeatables run in path order (ordinal), with declared dependencies first:</p>
 {sql('''-- trek:requires views/vActiveCustomer.sql functions/fnFullName.sql
-CREATE OR ALTER PROCEDURE dbo.usp_FindCustomer ...''', "repeatable/procedures/usp_FindCustomer.sql")}
+CREATE OR ALTER PROCEDURE dbo.usp_FindCustomer ...   -- SQL Server; the header works the same in every database''', "repeatable/procedures/usp_FindCustomer.sql")}
 <p>Names are paths relative to <code>repeatable/</code>, with forward slashes. Cycles and unknown names are reported by <code>plan check</code>.</p>
 
 <h2>Environment-only scripts</h2>
-<p>Scripts under <code>environments/&lt;name&gt;/</code> behave like repeatables but run only in that environment, after the shared ones. They are named <code>@&lt;name&gt;/path</code> and may require shared repeatables. Use them for seed data, test users and environment-specific grants. Write them idempotently (<code>MERGE</code>, <code>IF NOT EXISTS</code>).</p>
+<p>Scripts under <code>environments/&lt;name&gt;/</code> behave like repeatables but run only in that environment, after the shared ones. They are named <code>@&lt;name&gt;/path</code> and may require shared repeatables. Use them for seed data, test users and environment-specific grants. Write them idempotently (<code>MERGE</code>, <code>INSERT ... ON CONFLICT</code>, <code>INSERT IGNORE</code>, <code>IF NOT EXISTS</code>, as your database has them).</p>
 
 <h2>What is recorded</h2>
 <p>For each repeatable, the journal keeps the current and previous script and hash, and a <code>repeatable</code> event. Repeatables are not part of the plan certificate: they are re-applied by content, not by position.</p>
@@ -614,8 +669,8 @@ trek revert --repeatable views/a.sql --repeatable @test/seed.sql --dry-run''')}
 
 
 def temporal_partitions():
-    return doc("docs/temporal-partitions/", "Temporal tables and partitions", "System-versioned tables and partitioned tables in changes, reverts and fingerprints.", f"""
-<p>Both are ordinary schema, so they belong in {link("docs/changes/", "changes")}: deploy creates or alters them, revert undoes it, and both run in the change's transaction. Badger Trek adds three things: a fingerprint that understands them, a lint rule, and a setting for partitions that a job maintains.</p>
+    return doc("docs/temporal-partitions/", "SQL Server: temporal tables and partitions", "SQL Server's system-versioned tables and partitioned tables in changes, reverts and fingerprints.", f"""
+<p>This page is about SQL Server and Azure SQL. PostgreSQL's declarative partitioning and the other databases' partitioning are ordinary schema in changes too, and {link("docs/generating/", "generated changes")} handle PostgreSQL partitions. On SQL Server both are ordinary schema, so they belong in {link("docs/changes/", "changes")}: deploy creates or alters them, revert undoes it, and both run in the change's transaction. Badger Trek adds three things: a fingerprint that understands them, a lint rule, and a setting for partitions that a job maintains.</p>
 
 <h2 id="temporal">System-versioned (temporal) tables</h2>
 {sql('''CREATE TABLE dbo.Price (
@@ -669,7 +724,7 @@ ALTER PARTITION FUNCTION pfOrderDate() SPLIT RANGE ('2027-01-01');''', "changes/
 # ---------------------------------------------------------------- configure
 
 def environments():
-    return doc("docs/environments/", "Environments", "trek.yaml: dev, test, prod and everything that differs between them.", f"""
+    return doc("docs/environments/", "Environments", "trek.yaml: as many environments as you need, named your way, and everything that differs between them.", f"""
 {yaml('''provider: sqlserver
 defaultEnvironment: dev                # also: TREK_ENV, or --env / -e
 
@@ -686,6 +741,15 @@ environments:
     extends: _azure
     host: myapp-dev.database.windows.net
 
+  qa:
+    extends: _azure
+    host: myapp-qa.database.windows.net
+
+  staging:
+    extends: _azure
+    host: myapp-staging.database.windows.net
+    protected: true
+
   prod:
     extends: _azure
     description: Production
@@ -694,6 +758,9 @@ environments:
     allowRevert: false
     ordering: strict''', "trek.yaml")}
 
+<h2 id="names">Any number, any names</h2>
+<p>trek has no built-in list of environments. Define as many as your pipeline has and name them as your team does: <code>integration</code>, <code>qa</code>, <code>uat</code>, <code>staging</code>, <code>preprod</code>, <code>prod-eu</code>, <code>Production_Main</code>. Nothing is special about <code>dev</code> or <code>prod</code>: what an environment allows comes from its settings (<code>protected</code>, <code>allowRevert</code>, <code>ordering</code>), never from its name. The one rule is that a name starting with <code>_</code> is a template, used only through <code>extends</code>. The name is also the <code>environments/&lt;name&gt;/</code> folder for that environment's own scripts and the value of <code>{{env}}</code> in scripts, so stick to names your file system and your SQL are happy with.</p>
+
 <h2>Inheritance</h2>
 <p><code>extends</code> names another environment (or template) to start from. Maps merge key by key, so <code>entra:</code> in a child adds to the template's <code>entra:</code>; values and lists are replaced. Chains are allowed, cycles are errors. <code>trek env show -e prod</code> prints the merged result with secrets masked; <code>trek env list</code> shows every environment.</p>
 
@@ -701,20 +768,21 @@ environments:
 <table>
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>description</code></td><td></td><td>Shown in <code>env list</code>; <code>{{env.description}}</code></td></tr>
-<tr><td><code>host</code>, <code>port</code>, <code>database</code></td><td>port 1433</td><td>Where to connect</td></tr>
-<tr><td><code>connectionString</code></td><td></td><td>Raw SqlClient connection string; the fields above override it</td></tr>
+<tr><td><code>host</code>, <code>port</code>, <code>database</code></td><td>the database's usual port (1433, 5432, 3306, 1521)</td><td>Where to connect (SQLite: <code>database</code> is the file)</td></tr>
+<tr><td><code>connectionString</code></td><td></td><td>A connection string for the database's driver; the fields above override it</td></tr>
 <tr><td><code>authentication</code>, <code>user</code>, <code>password</code>, <code>entra</code></td><td></td><td>{link("docs/authentication/", "Authentication")}</td></tr>
 <tr><td><code>tls</code>, <code>connectionProperties</code>, <code>ssh</code></td><td></td><td>{link("docs/connections/", "Connection settings")}</td></tr>
 <tr><td><code>protected</code></td><td><code>false</code></td><td>Deploy, revert, rebase, baseline and destructive provisioning require typing the environment name, or <code>--yes</code></td></tr>
 <tr><td><code>allowRevert</code></td><td><code>true</code></td><td><code>false</code> refuses revert and rebase</td></tr>
 <tr><td><code>ordering</code></td><td><code>dependency</code></td><td><code>dependency</code> or <code>strict</code> ({link("docs/teamwork/", "Teams")})</td></tr>
-<tr><td><code>stateSchema</code></td><td><code>trek</code></td><td>Schema for the {link("docs/journal/", "journal tables")}</td></tr>
+<tr><td><code>stateSchema</code></td><td><code>trek</code></td><td>Schema (or, on MySQL, MariaDB, Oracle and SQLite, table prefix) for the {link("docs/journal/", "journal tables")}</td></tr>
 <tr><td><code>commandTimeoutSeconds</code></td><td>driver default (30)</td><td>Per-batch timeout</td></tr>
 <tr><td><code>lockTimeoutSeconds</code></td><td><code>300</code></td><td>Wait for another deployer</td></tr>
 <tr><td><code>variables</code></td><td></td><td>Environment-specific {link("docs/variables/", "variables")}</td></tr>
-<tr><td><code>alwaysEncrypted</code></td><td></td><td>{link("docs/always-encrypted/", "Always Encrypted keys")}</td></tr>
+<tr><td><code>alwaysEncrypted</code></td><td></td><td>SQL Server: {link("docs/always-encrypted/", "Always Encrypted keys")}</td></tr>
 <tr><td><code>schemaFingerprint</code></td><td></td><td><code>partitionBoundaries: ignore</code> for databases whose partitions a job splits and merges ({link("docs/temporal-partitions/#sliding-window", "Partitions")})</td></tr>
 </table>
+<p>The example is for SQL Server on Azure; each database's page has one for it, with its own sign-in and connection settings.</p>
 <p>Unknown keys inside known blocks (for example a misspelled <code>entra.tennantId</code>) are errors, so typos never silently fall back to defaults.</p>
 
 <h2>Secrets</h2>
@@ -753,9 +821,23 @@ def authentication():
     ]
     table = "<table><tr><th><code>authentication</code></th><th>Signs in with</th><th>Settings</th><th>Notes</th></tr>" + "".join(
         f"<tr><td><code>{a}</code></td><td>{b}</td><td>{c}</td><td>{d}</td></tr>" for a, b, c, d in rows) + "</table>"
-    return doc("docs/authentication/", "Authentication", "SQL logins, Windows and Kerberos, and every Microsoft Entra ID flow, including MFA.", f"""
+    return doc("docs/authentication/", "Authentication", "Passwords, Windows and Kerberos, wallets and certificates, and Microsoft Entra ID with MFA, for each database.", f"""
+<p>Each environment says how trek signs in with <code>authentication</code>. What each database accepts:</p>
+<table>
+<tr><th>Database</th><th>Sign-in</th></tr>
+<tr><td>SQL Server and Azure SQL</td><td>SQL logins (<code>password</code>), Windows and Kerberos (<code>integrated</code>), and every Microsoft Entra ID flow, MFA included (below)</td></tr>
+<tr><td>{link("docs/postgresql/", "PostgreSQL")}</td><td><code>password</code> (SCRAM or MD5), Kerberos (<code>integrated</code>), client certificates, and Entra ID for Azure Database for PostgreSQL (the token is sent as the password)</td></tr>
+<tr><td>{link("docs/mysql/", "MySQL")}</td><td><code>password</code>, and Entra ID for Azure Database for MySQL (the token is sent as the password)</td></tr>
+<tr><td>{link("docs/mariadb/", "MariaDB")}</td><td><code>password</code></td></tr>
+<tr><td>{link("docs/oracle/", "Oracle")}</td><td><code>password</code>, over TCPS with a wallet where needed</td></tr>
+<tr><td>{link("docs/sqlite/", "SQLite")}</td><td>None: a file, opened with the permissions of the user running trek</td></tr>
+</table>
+<p>Never put passwords in <code>trek.yaml</code>: use <code>${{env:NAME}}</code> or <code>${{file:path}}</code> ({link("docs/environments/", "Environments")}).</p>
+
+<h2 id="entra">Microsoft Entra ID</h2>
+<p>These flows work for SQL Server and Azure SQL; the <code>entra*</code> flows that get a token without a SQL Server driver feature (all but <code>entraIntegrated</code> and <code>entraPassword</code>) also work for Azure Database for PostgreSQL and Azure Database for MySQL.</p>
 {table}
-<p>Settings marked in the table go under <code>entra:</code> (except <code>user</code> and <code>password</code>).</p>
+<p>Settings marked in the table go under <code>entra:</code> (except <code>user</code> and <code>password</code>). <code>integrated</code> is Windows SSPI or Kerberos for SQL Server, and Kerberos (GSSAPI) for PostgreSQL.</p>
 
 <h2>MFA without signing in every time</h2>
 {yaml('''environments:
@@ -802,7 +884,7 @@ def authentication():
     authentication: integrated''')}
 
 <h2>Raw connection strings</h2>
-<p>A <code>connectionString</code> with <code>Authentication=Active Directory Interactive</code> (or any other SqlClient Entra mode) also works; trek registers SqlClient's own Entra provider. Setting <code>authentication:</code> takes precedence and removes conflicting keywords from the string.</p>
+<p>On SQL Server, a <code>connectionString</code> with <code>Authentication=Active Directory Interactive</code> (or any other SqlClient Entra mode) also works; trek registers SqlClient's own Entra provider. Setting <code>authentication:</code> takes precedence and removes conflicting keywords from the string.</p>
 
 <h2>Checking sign-in</h2>
 <p><code>trek doctor</code> gets a token before connecting, so you can tell an identity problem from a network or permission problem:</p>
@@ -817,29 +899,35 @@ encrypted      TRUE
 recorded env   prod
 journal        14 change(s) deployed
 connection ok.''')}
-<p>The Entra identity needs a database user (<code>CREATE USER [you@contoso.com] FROM EXTERNAL PROVIDER</code>) with rights to run your changes and to create the <code>trek</code> schema on first deploy.</p>
+<p><code>trek doctor</code> does the same for every database: sign-in, connection, server version and journal, reported separately. On SQL Server, the Entra identity needs a database user (<code>CREATE USER [you@contoso.com] FROM EXTERNAL PROVIDER</code>) with rights to run your changes and to create the <code>trek</code> schema on first deploy.</p>
 """)
 
 
 def connections():
-    return doc("docs/connections/", "Connection settings", "TLS, any SqlClient keyword, and SSH tunnels.", f"""
+    return doc("docs/connections/", "Connection settings", "TLS, any driver setting, and SSH tunnels, for every database.", f"""
+<p>The same settings work for every database with a server; trek maps them to that database's driver. SQLite is a file, so only <code>database</code> and <code>connectionProperties</code> apply ({link("docs/sqlite/", "SQLite")}).</p>
+
 <h2>TLS</h2>
+<p><code>tls.mode</code> is one of <code>disabled</code>, <code>optional</code>, <code>mandatory</code> (encrypted) and <code>strict</code> (encrypted, and the server's certificate and name checked). <code>tls.serverCertificate</code> pins a certificate or names the CA to trust.</p>
+<table>
+<tr><th>Database</th><th>How it maps</th></tr>
+<tr><td>SQL Server and Azure SQL</td><td>SqlClient's <code>Encrypt</code>: <code>strict</code> is TDS 8.0. Also <code>hostNameInCertificate</code> and <code>trustServerCertificate</code> (local development only)</td></tr>
+<tr><td>{link("docs/postgresql/", "PostgreSQL")}</td><td>Npgsql's <code>SSL Mode</code>: Disable, Prefer, Require (VerifyCA with <code>serverCertificate</code>), VerifyFull</td></tr>
+<tr><td>{link("docs/mysql/", "MySQL")} and {link("docs/mariadb/", "MariaDB")}</td><td>MySqlConnector's <code>SslMode</code></td></tr>
+<tr><td>{link("docs/oracle/#connecting", "Oracle")}</td><td><code>mandatory</code> and <code>strict</code> connect over TCPS, with certificates from an Oracle wallet (<code>connectionProperties: Wallet_Location</code>)</td></tr>
+</table>
 {yaml('''tls:
-  mode: strict                       # default | optional | mandatory | strict (TDS 8.0)
-  hostNameInCertificate: myapp.database.windows.net
-  serverCertificate: certs/sql01.cer # pin the server certificate
-  trustServerCertificate: false      # true only for local development''')}
+  mode: strict                       # disabled | optional | mandatory | strict
+  serverCertificate: certs/ca.pem    # pin the certificate, or the CA to trust''')}
 
-<h2>LocalDB</h2>
-<p>SQL Server Express LocalDB (Windows) works with Windows sign-in:</p>
-{yaml('''local:
-  host: (localdb)\\MSSQLLocalDB
-  database: MyApp
-  authentication: integrated''')}
-<p>trek works with SQL Server 2019 and later, including LocalDB.</p>
-
-<h2>Any SqlClient setting</h2>
-<p><code>connectionProperties</code> accepts every keyword SqlClient understands and applies them last, over everything else. Invalid keywords or values are reported by <code>trek doctor</code> and before connecting.</p>
+<h2>Any driver setting</h2>
+<p><code>connectionProperties</code> accepts every connection-string keyword of the database's driver and applies them last, over everything else: SqlClient for SQL Server, Npgsql for PostgreSQL, MySqlConnector for MySQL and MariaDB, ODP.NET for Oracle, Microsoft.Data.Sqlite for SQLite. Invalid keywords or values are reported by <code>trek doctor</code> and before connecting.</p>
+{yaml('''connectionProperties:                 # PostgreSQL (Npgsql)
+  Host: pg1,pg2,pg3                   # a primary and its standbys
+  Target Session Attributes: primary
+  Timeout: 30
+  Application Name: release-pipeline''')}
+<p>SQL Server (SqlClient):</p>
 {yaml('''connectionProperties:
   Connect Retry Count: 3
   Connect Retry Interval: 10
@@ -852,10 +940,10 @@ def connections():
   IP Address Preference: IPv4First
   Max Pool Size: 10
   Application Name: release-pipeline''')}
-<p>Common Azure SQL choices: <code>Connect Retry Count</code> and <code>Connect Retry Interval</code> for transient faults, <code>Multi Subnet Failover</code> for failover groups, <code>tls.mode: strict</code> where supported.</p>
+<p>Common Azure SQL choices: <code>Connect Retry Count</code> and <code>Connect Retry Interval</code> for transient faults, <code>Multi Subnet Failover</code> for failover groups, <code>tls.mode: strict</code> where supported. SQL Server Express LocalDB (Windows) works with <code>host: (localdb)\\MSSQLLocalDB</code> and <code>authentication: integrated</code>; see {link("docs/sqlserver/", "SQL Server")}.</p>
 
 <h2>SSH tunnels</h2>
-<p>Reach a database behind a bastion host. Badger Trek opens a local port forward and connects through it; TLS is still validated against the real server name.</p>
+<p>Reach a database behind a bastion host: SQL Server, PostgreSQL, MySQL, MariaDB or Oracle. Badger Trek opens a local port forward and connects through it; TLS is still validated against the real server name.</p>
 {yaml('''ssh:
   host: bastion.example.com
   port: 22
@@ -868,7 +956,7 @@ def connections():
 <p>The bastion's host key must be in <code>known_hosts</code> (<code>ssh-keyscan bastion.example.com &gt;&gt; ~/.ssh/known_hosts</code>) or pinned with <code>hostKeyFingerprint</code>. <code>insecureSkipHostKeyCheck: true</code> exists for throwaway environments and prints a warning every time.</p>
 
 <h2>Overriding for one run</h2>
-<p><code>--connection-string "..."</code> connects exactly as the string says: it replaces the environment's host, port, database, sign-in (<code>authentication</code>, <code>user</code>, <code>password</code>) and <code>tls</code>, so a SQL login string signs in as that login even when the environment says <code>authentication: integrated</code>. The environment's other settings (<code>connectionProperties</code>, <code>ssh</code>, variables, policies) still apply.</p>
+<p><code>--connection-string "..."</code> connects exactly as the string says: it replaces the environment's host, port, database, sign-in (<code>authentication</code>, <code>user</code>, <code>password</code>) and <code>tls</code>, so a string with a user and password signs in as that user even when the environment says <code>authentication: integrated</code>. The environment's other settings (<code>connectionProperties</code>, <code>ssh</code>, variables, policies) still apply.</p>
 """)
 
 
@@ -877,7 +965,7 @@ def variables():
         ("{env}", "{env.name}", "Environment name"), ("{env.description}", "", "Environment description"),
         ("{db}", "{db.name}", "Database name"), ("{db.host}", "", "Server host"), ("{db.port}", "", "Server port"),
         ("{change}", "{change.name}", "Current change or repeatable"), ("{change.kind}", "", "deploy, revert, verify or repeatable"),
-        ("{change.hash}", "", "The change's script hash"), ("{trek.provider}", "", "Provider id (sqlserver)"),
+        ("{change.hash}", "", "The change's script hash"), ("{trek.provider}", "", "Provider id (sqlserver, postgresql, mysql, mariadb, oracle or sqlite)"),
         ("{trek.version}", "", "Tool version"), ("{trek.schema}", "", "Journal schema"), ("{plan.head}", "", "Plan head chain id"),
         ("{deploy.user}", "", "OS user running trek *"), ("{deploy.host}", "", "Machine running trek *"),
         ("{deploy.utc}", "", "Run start, ISO 8601 UTC *"), ("{deploy.date}", "", "Run start date, UTC *"), ("{deploy.id}", "", "Unique id of the run *"),
@@ -886,8 +974,9 @@ def variables():
         f"<tr><td><code>{a}</code></td><td>{f'<code>{b}</code>' if b else ''}</td><td>{c}</td></tr>" for a, b, c in builtins) + "</table>"
     return doc("docs/variables/", "Variables", "Scripts are preprocessed: {env}, {db}, your own variables, and $(sqlcmd) syntax.", f"""
 <p>Before a script reaches the database, trek replaces variables in it:</p>
-{sql('''SELECT * FROM [calc_{env}].[table1];       -- test:  SELECT * FROM [calc_test].[table1];
-SELECT * FROM [calc_$(env)].[table1];      -- the same, sqlcmd syntax''')}
+{sql('''SELECT * FROM calc_{env}.table1;        -- test:  SELECT * FROM calc_test.table1;
+SELECT * FROM calc_$(env).table1;       -- the same, sqlcmd syntax''')}
+<p>Variables work the same way in every database's scripts.</p>
 
 <h2>Syntax</h2>
 <table>
@@ -939,7 +1028,7 @@ trek deploy -e prod --script review.sql  # all pending changes, rendered, for re
 
 
 def always_encrypted():
-    return doc("docs/always-encrypted/", "Always Encrypted", "Column master keys and column encryption keys per environment, provisioned and rotated by trek.", f"""
+    return doc("docs/always-encrypted/", "SQL Server: Always Encrypted", "Column master keys and column encryption keys per environment, provisioned and rotated by trek.", f"""
 <p>Always Encrypted keys are a classic per-environment difference: production's column master key lives in production's Key Vault, test's somewhere else. Change scripts should not contain key paths or encrypted key values. Badger Trek splits it cleanly:</p>
 <ul>
   <li>Scripts reference a <strong>column encryption key name</strong> (the same in every environment).</li>
@@ -1022,7 +1111,7 @@ def always_encrypted():
 
 def commands():
     cmds = [
-        ("init", "[--provider sqlserver|postgresql|sqlite] [--no-agents-file]", "Create trek.yaml, trek.plan, folders, .gitattributes and AGENTS.md (instructions for AI assistants)."),
+        ("init", "[--provider sqlserver|postgresql|mysql|mariadb|oracle|sqlite] [--no-agents-file]", "Create trek.yaml, trek.plan, folders, .gitattributes and AGENTS.md (instructions for AI assistants)."),
         ("add &lt;name&gt;", "[-r|--requires a b] [-n|--note text] [--notx] [--irreversible] [--author name]", "Scaffold changes/&lt;name&gt;/ and append it to the plan. The author recorded in the plan is --author, else TREK_AUTHOR, else git's user.name."),
         ("add &lt;name&gt; --from-diff", "[--shadow-env env] [--keep-shadow] [--exclude schema.name…] [--dry-run] [--no-record] [-r …] [-n …]", "Generate deploy.sql and revert.sql from schema edits made in the environment's database, compared with a shadow database built from the plan; records the change as applied there."),
         ("tag &lt;name&gt;", "", "Tag the last change in the plan (use as @name)."),
@@ -1040,7 +1129,7 @@ def commands():
         ("verify", "", "Hashes versus working copy, rendered-SQL drift, verify scripts (rolled back), schema drift. Exit 1 on problems."),
         ("log", "[-n|--limit 50]", "Deploy, revert, fail, repeatable and resource events, newest first."),
         ("baseline", "--to x | --from flyway|dbup|ef|grate|roundhouse|sqitch|sqlproj [--journal schema.table] [--skip-checksums] [-y]", "Record changes as applied without running them: up to x, or as far as the old tool's journal in the database says (with repeatables it already applied, or whose live definition matches). --from sqlproj: the database was published from the SQL project."),
-        ("import flyway &lt;folder&gt;", "[--config file] [--location dir…] [--provider sqlserver|postgresql|sqlite] [--dry-run]", "Convert a Flyway project into a new trek project (written to -C). No database."),
+        ("import flyway &lt;folder&gt;", "[--config file] [--location dir…] [--provider sqlserver|postgresql|oracle|sqlite] [--dry-run]", "Convert a Flyway project into a new trek project (written to -C). No database."),
         ("import dbup &lt;folder&gt;", "[--file-names] [--run-always glob…] [--no-variables] [--var name=value…] [--dry-run]", "Convert DbUp scripts into a new trek project (written to -C). No database."),
         ("import ef &lt;project folder|up.sql&gt;", "[--down down.sql] [--context name] [--startup-project dir] [--provider …] [--dry-run]", "Convert Entity Framework Core migrations into a new trek project: runs dotnet ef in the project (which builds it), or reads scripts from dotnet ef migrations script. No database."),
         ("import grate &lt;folder&gt;", "[--folder key=name…] [--environment name…] [--ignore-directory-names] [--no-tokens] [--var name=value…] [--dry-run]", "Convert a grate or RoundhousE scripts folder into a new trek project. No database."),
@@ -1112,16 +1201,19 @@ def ci_cd():
 <p>Needs no database. Fails on plan problems, missing folders or reverts, lint errors, and variables missing in any environment.</p>
 
 <h2>On merge and release</h2>
-{sh('''trek deploy -C db -e test --json
+{sh('''trek deploy -C db -e integration --json
+trek deploy -C db -e qa --json
+trek deploy -C db -e staging --json
 trek deploy -C db -e prod --yes --json     # --yes: protected environment, no prompt in CI
 trek verify -C db -e prod''')}
-<p>Two pipelines cannot interleave: the second waits for the deploy lock. Use <code>--script review.sql</code> to attach the exact SQL to an approval step, then <code>deploy</code> after approval.</p>
+<p>One deploy per stage, whatever your stages are called and however many there are: environment names are yours to choose ({link("docs/environments/#names", "Environments")}). Two pipelines cannot interleave: the second waits for the deploy lock. Use <code>--script review.sql</code> to attach the exact SQL to an approval step, then <code>deploy</code> after approval.</p>
 
 <h2>Build once, deploy the same bundle everywhere</h2>
 {sh('''trek bundle create -C db -o db-bundle.zip          # build stage: publish as an artifact
-trek --bundle db-bundle.zip deploy -e test --json   # each release stage
+trek --bundle db-bundle.zip deploy -e qa --json      # each release stage: qa, staging, ...
+trek --bundle db-bundle.zip deploy -e staging --json
 trek --bundle db-bundle.zip deploy -e prod --yes --json''')}
-<p>A {link("docs/bundles/", "bundle")} freezes the plan and scripts at build time, and every stage checks its hashes before running anything, so production gets exactly what test got.</p>
+<p>A {link("docs/bundles/", "bundle")} freezes the plan and scripts at build time, and every stage checks its hashes before running anything, so production gets exactly what every earlier stage got.</p>
 
 <h2>Identity without secrets</h2>
 <table>
@@ -1218,10 +1310,11 @@ def drift():
 <h2>Two environments</h2>
 {sh('''trek diff-schema -e test --against prod
 trek diff-schema -e test --against prod --exit-code --json   # exit 3 when they differ''')}
-<p>Compares two live databases: <code>-</code> is only in the first, <code>+</code> only in the second. Add <code>--script file.sql</code> to get T-SQL that turns the first into the second (see {link("docs/generating/", "Generating changes")}). Each environment uses its own connection, sign-in and fingerprint settings, so if only one of them sets <code>schemaFingerprint.partitionBoundaries: ignore</code>, partition functions and schemes show as changed.</p>
+<p>Compares two live databases: <code>-</code> is only in the first, <code>+</code> only in the second. Add <code>--script file.sql</code> to get SQL for that database that turns the first into the second (see {link("docs/generating/", "Generating changes")}). Each environment uses its own connection, sign-in and fingerprint settings, so if only one of them sets <code>schemaFingerprint.partitionBoundaries: ignore</code>, partition functions and schemes show as changed.</p>
 
 <h2>What is compared</h2>
-<p>Schemas, tables and table types with their columns (type, nullability, identity, collation, computed and default definitions, encryption, period columns), indexes, foreign keys, check constraints, views, procedures, functions, triggers, user types, sequences, synonyms, system versioning (period, history table, retention) and partitioning (functions, boundaries, schemes, and the scheme and column of each partitioned table and index). The trek journal schema is excluded. Names SQL Server generates for unnamed constraints differ on every server, so they are compared as <code>&lt;system&gt;</code>; whitespace around a view, procedure, function or trigger definition and how its CREATE was written (which depend on the tool that sent it) are ignored; columns are compared by position, not by SQL Server's internal column id; Always Encrypted columns compare by key name, never key material, so environments with different keys still match.</p>
+<p>Every database's fingerprint covers its tables, columns, keys, indexes, constraints, views, routines, triggers and sequences, read from its own catalog, and leaves out what differs between servers for the same schema (generated names, the database's own name). Each database's page lists exactly what it covers: {link("docs/postgresql/", "PostgreSQL")}, {link("docs/mysql/#journal", "MySQL")}, {link("docs/mariadb/", "MariaDB")}, {link("docs/oracle/#journal", "Oracle")}, {link("docs/sqlite/", "SQLite")}.</p>
+<p>On SQL Server and Azure SQL: schemas, tables and table types with their columns (type, nullability, identity, collation, computed and default definitions, encryption, period columns), indexes, foreign keys, check constraints, views, procedures, functions, triggers, user types, sequences, synonyms, system versioning (period, history table, retention) and partitioning (functions, boundaries, schemes, and the scheme and column of each partitioned table and index). The trek journal schema is excluded. Names SQL Server generates for unnamed constraints differ on every server, so they are compared as <code>&lt;system&gt;</code>; whitespace around a view, procedure, function or trigger definition and how its CREATE was written (which depend on the tool that sent it) are ignored; columns are compared by position, not by SQL Server's internal column id; Always Encrypted columns compare by key name, never key material, so environments with different keys still match.</p>
 """)
 
 
@@ -1641,6 +1734,59 @@ END;
 """)
 
 
+def sqlserver():
+    return doc("docs/sqlserver/", "SQL Server and Azure SQL", "SQL Server 2019 and later, Azure SQL Database and Managed Instance: batches, sign-in, the linter and SQL Server's own features.", f"""
+{yaml('''provider: sqlserver               # the default for trek init
+
+environments:
+  local:
+    host: localhost
+    database: MyDatabase
+    authentication: password
+    user: sa
+    password: ${env:TREK_LOCAL_PASSWORD}
+    tls: { mode: optional }           # local development only
+
+  prod:
+    host: myapp-prod.database.windows.net
+    database: MyDatabase
+    authentication: entraManagedIdentity
+    tls: { mode: strict }             # TDS 8.0
+    protected: true''', "trek.yaml")}
+
+<h2>Versions and services</h2>
+<p>SQL Server 2019 and later on Windows, Linux and containers, LocalDB included, Azure SQL Database and Azure SQL Managed Instance. Every build runs the provider's tests against SQL Server 2019, 2022 and 2025. trek connects with Microsoft.Data.SqlClient, so nothing else is installed: no sqlcmd, no SqlPackage. LocalDB (Windows) works with <code>host: (localdb)\\MSSQLLocalDB</code> and <code>authentication: integrated</code>.</p>
+
+<h2 id="batches">Batches</h2>
+<p>Scripts are split into batches on lines that contain only <code>GO</code> (optionally <code>GO 5</code> to repeat, and a trailing <code>-- comment</code>), the way SSMS and sqlcmd do. <code>GO</code> inside comments (including nested <code>/* */</code>), strings and bracketed names is ignored. <code>$(name)</code> sqlcmd variables work ({link("docs/variables/", "Variables")}). A change runs in one transaction; messages from <code>PRINT</code> and low-severity <code>RAISERROR</code> appear with <code>-v</code>.</p>
+
+<h2 id="linter">Linter</h2>
+<p>Scripts are parsed with Microsoft's T-SQL parser before anything runs:</p>
+<table>
+<tr><th>Code</th><th>Severity</th><th>Finding</th></tr>
+<tr><td><code>TREK001</code></td><td>Error</td><td>Statement cannot run in a transaction (ALTER/CREATE/DROP DATABASE, BACKUP, RESTORE, full-text catalog and index DDL, RECONFIGURE, resumable online index) and the change is not <code>!notx</code>.</td></tr>
+<tr><td><code>TREK002</code></td><td>Error</td><td><code>USE</code>: trek deploys to the environment's database; switching databases inside a script breaks that.</td></tr>
+<tr><td><code>TREK003</code></td><td>Warning</td><td>Explicit <code>BEGIN TRANSACTION</code> inside a transactional change. A <code>ROLLBACK</code> there would abort trek's transaction.</td></tr>
+<tr><td><code>TREK004</code></td><td>Warning</td><td><code>SYSTEM_VERSIONING = OFF</code> for a table that the same script neither turns back on nor drops, so it would stop recording history.</td></tr>
+<tr><td><code>TREK000</code></td><td>Warning</td><td>The script did not parse; lint skipped (SQL Server may still accept it).</td></tr>
+</table>
+
+<h2>Sign-in and connections</h2>
+<p>SQL logins, Windows authentication and Kerberos, and every Microsoft Entra ID flow, MFA and managed identities included ({link("docs/authentication/", "Authentication")}). TLS up to TDS 8.0 (<code>tls.mode: strict</code>), any SqlClient keyword and SSH tunnels ({link("docs/connections/", "Connection settings")}).</p>
+
+<h2>SQL Server's own features</h2>
+<ul>
+  <li>{link("docs/always-encrypted/", "Always Encrypted")}: column master keys and column encryption keys per environment, provisioned and rotated by trek.</li>
+  <li>{link("docs/temporal-partitions/", "Temporal tables and partitions")}: system-versioned and partitioned tables in changes, reverts and fingerprints.</li>
+  <li>{link("docs/generating/", "Generated changes")} and {link("docs/drift/", "drift detection")} cover schemas, tables, indexes, keys, views, procedures, functions, triggers, types, sequences, synonyms, temporal tables and partitioning.</li>
+  <li>{link("docs/importing/#sqlproj", "SQL projects (SSDT)")} import into a trek project, and databases published from the dacpac are adopted without running anything.</li>
+</ul>
+
+<h2>Journal and lock</h2>
+<p>The journal is in schema <code>trek</code> (<code>stateSchema</code>), created on the first deploy, so the login needs the right to create a schema then. The deploy lock is <code>sp_getapplock</code>, session-owned, which works on Azure SQL too.</p>
+""")
+
+
 def postgresql():
     return doc("docs/postgresql/", "PostgreSQL", "PostgreSQL 15 through 18, each tested on every build.", f"""
 {sh('''trek init --provider postgresql
@@ -1929,7 +2075,15 @@ trek log -e prod        # the history from Badger SQL Migrate''')}
 
 
 def journal():
-    return doc("docs/journal/", "Journal tables", "What trek stores in each database (schema trek, configurable).", f"""
+    return doc("docs/journal/", "Journal tables", "What trek stores in each database, and where.", f"""
+<p>Where the journal lives depends on the database; <code>stateSchema</code> (default <code>trek</code>) names the schema or the table prefix:</p>
+<table>
+<tr><th>Database</th><th>Tables</th></tr>
+<tr><td>SQL Server, PostgreSQL</td><td>Schema <code>trek</code>: <code>trek.changes</code>, <code>trek.events</code> ...</td></tr>
+<tr><td>MySQL, MariaDB</td><td>The environment's database: <code>trek_changes</code>, <code>trek_events</code> ...</td></tr>
+<tr><td>Oracle</td><td>The deploy schema: <code>TREK_CHANGES</code>, <code>TREK_EVENTS</code> ...</td></tr>
+<tr><td>SQLite</td><td>The database file: <code>trek_changes</code>, <code>trek_events</code> ...</td></tr>
+</table>
 <table>
 <tr><th>Table</th><th>Contents</th></tr>
 <tr><td><code>trek.changes</code></td><td>One row per applied change: sequence, name, script hash, chain id, deploy/revert/verify scripts, flags, deployed at/by/host, tool version, duration, out-of-order and baseline flags, rendered hashes</td></tr>
@@ -1941,8 +2095,8 @@ def journal():
 {sql('''-- what is deployed, in order
 SELECT sequence, name, deployed_at, deployed_by, applied_out_of_order FROM trek.changes ORDER BY sequence;
 
--- recent failures
-SELECT TOP (20) at, name, message, actor, host FROM trek.events WHERE kind = 'fail' ORDER BY id DESC;''')}
+-- recent failures (SQL Server: SELECT TOP (20) ... instead of LIMIT)
+SELECT at, name, message, actor, host FROM trek.events WHERE kind = 'fail' ORDER BY id DESC LIMIT 20;''')}
 <p>Badger Trek creates the schema and tables on the first deploy and upgrades them itself; a newer journal than the tool understands stops the tool with a message to upgrade. Change the schema name with <code>stateSchema</code>. Do not edit these tables by hand: they are the certificate.</p>
 """)
 
@@ -1958,19 +2112,20 @@ def troubleshooting():
         ("“renders differently than when it was deployed”", "A variable used by the change changed value. Run <code>trek vars</code>; restore the value, or use <code>--allow-variable-drift</code> if the change is intended."),
         ("“Changes … come before changes already deployed” (strict ordering)", "A change merged above changes already in this database. In dev, use <code>--ordering dependency</code> or <code>rebase</code>; production should never see this if it only receives released plans."),
         ("“schema drift”", "Something changed the schema outside trek. <code>trek diff-schema</code> lists what changed since the last deploy; then either undo it or capture it as a new change. See " + link("docs/drift/", "Schema drift") + "."),
-        ("TREK004: “SYSTEM_VERSIONING is turned OFF … and not turned back ON”", "The script switches versioning off (usually to change the table) but never back on. Add <code>ALTER TABLE … SET (SYSTEM_VERSIONING = ON (HISTORY_TABLE = …))</code> at the end, or drop the table if that is the intent. See " + link("docs/temporal-partitions/", "Temporal tables and partitions") + "."),
+        ("TREK004 (SQL Server): “SYSTEM_VERSIONING is turned OFF … and not turned back ON”", "The script switches versioning off (usually to change the table) but never back on. Add <code>ALTER TABLE … SET (SYSTEM_VERSIONING = ON (HISTORY_TABLE = …))</code> at the end, or drop the table if that is the intent. See " + link("docs/temporal-partitions/", "Temporal tables and partitions") + "."),
         ("“Bundle … failed verification”", "A file in the bundle was changed, added or removed after it was built. Rebuild it from source control with <code>trek bundle create</code>; never edit a bundle."),
         ("Entra: “credential unavailable” or browser does not open", "On SSH or headless machines use <code>entraDeviceCode</code>. For CLI credentials, sign in with <code>az login</code> first. <code>trek auth clear</code> resets saved sign-ins."),
         ("Linux: token cache error", "Install libsecret (and a keyring), use <code>entra.tokenCache: memory</code>, or set <code>allowUnencryptedTokenCache: true</code>."),
-        ("Kerberos on macOS/Linux fails", "Run <code>kinit user@REALM</code>, check <code>klist</code>, and set <code>connectionProperties: { Server SPN: MSSQLSvc/host:1433 }</code> if the SPN differs."),
-        ("“column master key … cannot be changed”", "The database's CMK points to a different key path. Add a new CMK name and rotate; trek never rewrites CMK metadata."),
+        ("Kerberos on macOS/Linux fails", "Run <code>kinit user@REALM</code> and check <code>klist</code>. On SQL Server, set <code>connectionProperties: { Server SPN: MSSQLSvc/host:1433 }</code> if the SPN differs; on PostgreSQL, check the server's <code>krbsrvname</code> (<code>Kerberos Service Name</code>)."),
+        ("SQL Server: “column master key … cannot be changed”", "The database's CMK points to a different key path. Add a new CMK name and rotate; trek never rewrites CMK metadata."),
         ("macOS: “trek cannot be opened”", "Run <code>xattr -d com.apple.quarantine trek</code> once, or install the .NET tool."),
     ]
     rows = "".join(f"<h3>{q}</h3><p>{a}</p>" for q, a in items)
     return doc("docs/troubleshooting/", "Troubleshooting", "Common messages and what to do about them.", f"""
 <p>Start with:</p>
 {sh('''trek doctor -e <environment> -v''')}
-<p>It checks configuration, Entra sign-in, the connection, server facts, the journal and environment resources, and reports each separately.</p>
+<p>It checks configuration, sign-in (Entra tokens included), the connection, server facts such as the database version, the journal and environment resources, and reports each separately, on every database.</p>
+<p>Messages about one database (DELIMITER, <code>/</code> lines, psql commands, SQLite versions) are explained on that database's page: {link("docs/sqlserver/", "SQL Server")}, {link("docs/postgresql/", "PostgreSQL")}, {link("docs/mysql/", "MySQL")}, {link("docs/mariadb/", "MariaDB")}, {link("docs/oracle/", "Oracle")}, {link("docs/sqlite/", "SQLite")}.</p>
 {rows}
 <h2>Support</h2>
 <p>Email <a href="mailto:support@lonebadger.tech">support@lonebadger.tech</a> or open an issue on <a href="https://github.com/lonebadger-tech/badger-trek/issues">GitHub</a>. Include <code>trek --version</code>, the command, and the output of <code>trek doctor</code>. Never send passwords or tokens.</p>
