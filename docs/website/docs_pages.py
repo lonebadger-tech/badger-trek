@@ -76,8 +76,23 @@ def overview():
   <li><strong>The plan decides the order.</strong> <code>trek.plan</code> lists changes one per line. Git merges it without conflicts. {link("docs/plan/", "The plan")}</li>
   <li><strong>Everything is hashed.</strong> Each change has a SHA-256 hash, and each position in the plan a chain hash over everything before it. Identical head hash, identical history. {link("docs/certification/", "Hash certification")}</li>
   <li><strong>Down is real.</strong> The database stores the revert script at deploy time and uses it to roll back. {link("docs/revert/", "Revert")}</li>
-  <li><strong>Environments hold the differences.</strong> Servers, identities, variables and encryption keys differ per environment; change scripts do not. {link("docs/environments/", "Environments")}</li>
+  <li><strong>Environments hold the differences.</strong> Servers, identities, variables and encryption keys differ per environment; change scripts do not. There is no fixed set: define as many environments as your pipeline has and name them as your team does (dev, integration, qa, uat, staging, preprod, prod or anything else). Protection and fix-forward come from each environment's settings, not its name. {link("docs/environments/#names", "Environments")}</li>
 </ol>
+
+<h2 id="ai">Designed with AI in mind</h2>
+<p>trek was designed for a world where much of the SQL in a repository is drafted by an AI assistant and reviewed by a person. The same choices that make it safe for a team make it safe for an assistant:</p>
+<ul>
+  <li><strong>Everything is plain text in the repository.</strong> A change is a folder of <code>.sql</code> files and the order is a line in <code>trek.plan</code>. An assistant reads and writes them like any other code: no hidden state, no generated model, no binary project file.</li>
+  <li><strong>Names, not version numbers.</strong> Two assistants (or an assistant and a colleague) working on separate branches can't both pick <code>V12</code>. Named changes and a plan that git merges line by line mean parallel work doesn't collide.</li>
+  <li><strong>Every change can be undone and checked.</strong> A change has a revert script, required by default, and an optional verify script that fails when the change didn't take effect. What an assistant writes can be rolled back from the scripts stored in the database, even after its branch is gone.</li>
+  <li><strong>Mistakes are caught before a database is involved.</strong> <code>trek plan check</code> needs no connection: it lints each SQL dialect and reports missing reverts, undefined variables and plan errors, and every lint finding with its code, file and line. With <code>--json</code> the assistant gets that as data and fixes its own work.</li>
+  <li><strong>History can't be quietly rewritten.</strong> Every deployed change is certified by SHA-256 and a hash chain over the plan, so an assistant that edits a change that has already been deployed is flagged as <em>edited after deploy</em>, instead of slipping through.</li>
+  <li><strong>The rules travel with the project.</strong> <code>trek init</code> writes an <code>AGENTS.md</code> for the project's database, <code>trek ai-guide</code> prints the full guide for the installed version, and every page of this site is also Markdown, listed in <a href="/llms.txt">llms.txt</a>.</li>
+  <li><strong>Built for tools, not only terminals.</strong> <code>--json</code> output on stdout, messages on stderr and exit codes for scripted checks; commands that would need confirmation fail with a clear message in non-interactive runs instead of waiting for input; a misspelled setting in <code>trek.yaml</code> is an error, not a silent default.</li>
+  <li><strong>CLI or MCP, your choice.</strong> Assistants that run commands use the CLI as it is. <code>trek mcp</code> offers the same work as tools for clients that prefer them, and it never connects to a database.</li>
+  <li><strong>People stay in charge of databases.</strong> Protected environments make you type the environment's name (or pass <code>--yes</code>) before a deploy, environments like production can refuse reverts, and <code>AGENTS.md</code> tells assistants not to deploy or revert unless asked.</li>
+</ul>
+<p>{link("docs/ai/", "AI assistants")} shows how to set up Claude Code, Cursor, VS Code and others.</p>
 
 <h2>Where to start</h2>
 <ul>
@@ -162,7 +177,7 @@ trek log                    # who did what, when, from where''')}
 
 <h2>Next</h2>
 <ul>
-  <li>Add a test and a production environment: {link("docs/environments/", "Environments")}.</li>
+  <li>Add the rest of your environments, as many as you have and named as you like (qa, staging, preprod, prod ...): {link("docs/environments/", "Environments")}.</li>
   <li>Sign in with Entra ID: {link("docs/authentication/", "Authentication")}.</li>
   <li>Commit <code>db/</code> to git and add <code>trek plan check</code> to CI: {link("docs/ci-cd/", "CI/CD")}.</li>
 </ul>
@@ -186,6 +201,7 @@ def project():
   environments/
     <environment>/              repeatable scripts for one environment only
       seed.sql''')}
+<p>Environments are whatever <code>trek.yaml</code> defines, with any names: <code>environments/qa/</code>, <code>environments/staging/</code> and so on exist only for the environments that need scripts of their own.</p>
 <p>Pass the project folder with <code>-C</code> / <code>--project</code> (default: the current folder).</p>
 
 <h2>Rules trek checks</h2>
@@ -1124,16 +1140,19 @@ def ci_cd():
 <p>Needs no database. Fails on plan problems, missing folders or reverts, lint errors, and variables missing in any environment.</p>
 
 <h2>On merge and release</h2>
-{sh('''trek deploy -C db -e test --json
+{sh('''trek deploy -C db -e integration --json
+trek deploy -C db -e qa --json
+trek deploy -C db -e staging --json
 trek deploy -C db -e prod --yes --json     # --yes: protected environment, no prompt in CI
 trek verify -C db -e prod''')}
-<p>Two pipelines cannot interleave: the second waits for the deploy lock. Use <code>--script review.sql</code> to attach the exact SQL to an approval step, then <code>deploy</code> after approval.</p>
+<p>One deploy per stage, whatever your stages are called and however many there are: environment names are yours to choose ({link("docs/environments/#names", "Environments")}). Two pipelines cannot interleave: the second waits for the deploy lock. Use <code>--script review.sql</code> to attach the exact SQL to an approval step, then <code>deploy</code> after approval.</p>
 
 <h2>Build once, deploy the same bundle everywhere</h2>
 {sh('''trek bundle create -C db -o db-bundle.zip          # build stage: publish as an artifact
-trek --bundle db-bundle.zip deploy -e test --json   # each release stage
+trek --bundle db-bundle.zip deploy -e qa --json      # each release stage: qa, staging, ...
+trek --bundle db-bundle.zip deploy -e staging --json
 trek --bundle db-bundle.zip deploy -e prod --yes --json''')}
-<p>A {link("docs/bundles/", "bundle")} freezes the plan and scripts at build time, and every stage checks its hashes before running anything, so production gets exactly what test got.</p>
+<p>A {link("docs/bundles/", "bundle")} freezes the plan and scripts at build time, and every stage checks its hashes before running anything, so production gets exactly what every earlier stage got.</p>
 
 <h2>Identity without secrets</h2>
 <table>
