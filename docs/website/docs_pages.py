@@ -68,7 +68,7 @@ def pages():
 
 def overview():
     return doc("docs/", "Documentation", "Everything about Badger Trek, from the first change to production pipelines.", f"""
-<p>Badger Trek deploys hand-written SQL changes to SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite, in an order you control, and proves afterwards that every database received exactly what you intended. It is a single command-line tool, <code>trek</code>, for Windows, macOS and Linux.</p>
+<p>Badger Trek deploys hand-written SQL changes to SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite, in an order you control, and proves afterwards that every database received exactly what you intended. It is a single command-line tool, <code>trek</code>, for Windows, macOS and Linux, and it is built to be used by AI assistants as well as people: an <code>AGENTS.md</code> in every project, a guide for each SQL dialect, <code>--json</code> output and an optional MCP server let Claude, Copilot, Cursor and others write changes trek can certify, through the CLI or MCP. {link("docs/ai/", "AI assistants")}</p>
 
 <h2>Five ideas</h2>
 <ol>
@@ -84,6 +84,7 @@ def overview():
   <li>New project: {link("docs/install/", "Install")}, then the {link("docs/quick-start/", "Quick start")}.</li>
   <li>Database already in production: {link("docs/baseline/", "Existing databases")}.</li>
   <li>Setting up a pipeline: {link("docs/ci-cd/", "CI/CD")} and {link("docs/authentication/", "Authentication")}.</li>
+  <li>Working with an AI assistant: {link("docs/ai/", "AI assistants")} (<code>AGENTS.md</code>, the guide, and the CLI or the <code>trek mcp</code> server).</li>
   <li>Looking for a script pattern: {link("examples/", "Examples")}.</li>
 </ul>
 
@@ -205,6 +206,19 @@ def ai():
         guide = markdown(f.read())
     return doc("docs/ai/", "AI assistants", "Let Claude, Copilot, Cursor and other AI tools write changes that trek can certify.", f"""
 <p>AI coding assistants write good SQL, but they don't know trek's rules: named changes in the plan, a revert for every deploy, one transaction per change, and never editing what has been deployed. trek gives them those rules three ways. Use any or all of them.</p>
+
+<h2 id="cli-or-mcp">CLI or MCP: your choice</h2>
+<p>Assistants don't need MCP to use trek. Anything that can run shell commands (Claude Code, Codex, Cursor, Copilot's agent mode) works with the plain CLI, and many people prefer it: there is no server to register, every command shows up in the session where you can read it, and the same commands work in your terminal and in CI. The project's <code>AGENTS.md</code> already tells the assistant which ones to run.</p>
+<table>
+<tr><th>The assistant wants to</th><th>CLI</th><th>MCP tool</th></tr>
+<tr><td>Learn the rules</td><td><code>trek ai-guide</code></td><td><code>guide</code></td></tr>
+<tr><td>Add a change with its scripts</td><td><code>trek add &lt;name&gt; --requires &lt;change&gt; --json</code></td><td><code>add_change</code></td></tr>
+<tr><td>Supersede a deployed change</td><td><code>trek rework &lt;change&gt; --json</code></td><td><code>rework_change</code></td></tr>
+<tr><td>See the plan</td><td><code>trek plan show --json</code></td><td><code>plan_show</code></td></tr>
+<tr><td>Check its work</td><td><code>trek plan check --json</code></td><td><code>check</code></td></tr>
+<tr><td>See the SQL an environment gets</td><td><code>trek render &lt;change&gt; -e &lt;env&gt;</code></td><td><code>render</code></td></tr>
+</table>
+<p><code>--json</code> prints machine-readable output on stdout (lint findings with their code, file and line), warnings and errors go to stderr, and exit code 0 means success. With the CLI the assistant edits the <code>.sql</code> files directly. Pick MCP when your assistant can't run commands (Claude Desktop) or you'd rather it work through tools; <a href="#mcp">setup is below</a>.</p>
 
 <h2 id="agents-md">AGENTS.md in every project</h2>
 <p><code>trek init</code> and <code>trek import</code> write an <code>AGENTS.md</code> into the project folder: a short version of the rules, filled in for the project's database. Claude Code, Copilot, Cursor, Codex and most other assistants read <code>AGENTS.md</code> on their own. Pass <code>--no-agents-file</code> to skip it, and keep or edit it like any other file: trek never overwrites one that exists. Older projects can get one by running <code>trek init</code> again in the folder; it only creates files that are missing.</p>

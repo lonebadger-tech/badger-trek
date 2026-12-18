@@ -2,6 +2,13 @@
 
 All notable changes to Badger Trek. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The website's [version history](https://lonebadger.tech/badger-trek/releases/) has the full release notes.
 
+## 0.8.1 (December 2026)
+
+### Security
+
+- Built with .NET 10.0.16 (SDK 10.0.405), Microsoft's December 2026 security update; `global.json` pins the SDK and CI and the release workflow use it. The standalone downloads include that runtime; the .NET tool and the portable build use the installed .NET 10 runtime, which should be 10.0.16 or later.
+- Dependencies updated to their latest patch releases: Microsoft.Data.SqlClient 7.1.2, Npgsql 10.0.4, Microsoft.Data.Sqlite 10.0.16, System.Security.Cryptography.Pkcs 10.0.16, SSH.NET 2026.0.1, System.CommandLine 2.0.16, YamlDotNet 18.1.1.
+
 ## 0.8.0 (November 2026)
 
 ### Added

@@ -24,7 +24,7 @@ dotnet run --project src/Badger.Trek.Cli -- plan check -C samples/demo-db
 
 ## Pull requests
 
-1. Fork the repository and branch from `dev`. Pull requests target `dev`.
+1. Fork the repository and branch from `main`. Pull requests target `main`.
 2. Keep each pull request to one change, with tests for new behavior and bug fixes.
 3. Update the documentation with the code:
    - `README.md` and `docs/` for repository docs.
@@ -50,4 +50,4 @@ See [docs/writing-a-provider.md](docs/writing-a-provider.md). A provider is done
 
 ## Releases
 
-Maintainers release by pushing a `v<version>` tag on `dev`: `.github/workflows/release.yml` builds every platform, publishes the .NET tool to nuget.org and creates the GitHub release. Then `build/mirror-release.sh` copies those exact files to the downloads container and `python3 docs/website/build.py ../badger-website/site` regenerates the download page from their `SHA256SUMS`, so every published hash matches. Don't upload a local build for a release: builds aren't byte-for-byte reproducible.
+Maintainers release by pushing a `v<version>` tag on `main`: `.github/workflows/release.yml` builds every platform, publishes the .NET tool to nuget.org and creates the GitHub release. Then `build/mirror-release.sh` copies those exact files to the downloads container and `python3 docs/website/build.py ../badger-platform/sites/lonebadger/site` regenerates the download page from their `SHA256SUMS`, so every published hash matches. Don't upload a local build for a release: builds aren't byte-for-byte reproducible.
