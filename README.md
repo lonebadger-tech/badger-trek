@@ -6,6 +6,8 @@
 
 Free, open-source, cross-platform (Windows, macOS, Linux) database migrations with **real up and down**, **named changes instead of version numbers**, and **SHA-256 hash certification** of everything that reaches a database.
 
+**Built for AI assistants:** `trek mcp` is an MCP server for Claude Code, Claude Desktop, VS Code, Cursor and other clients, every project gets an `AGENTS.md`, and `trek ai-guide` prints the rules for each SQL dialect, so assistants write changes trek can certify. The MCP server only touches project files and never connects to a database: assistants draft, people deploy. See [AI assistants](#ai-assistants).
+
 Providers: **SQL Server / Azure SQL**, **PostgreSQL** (`trek init --provider postgresql`), **MySQL** (`trek init --provider mysql`), **MariaDB** (`trek init --provider mariadb`), **Oracle** (`trek init --provider oracle`) and **SQLite** (`trek init --provider sqlite`). The engine is vendor-neutral: providers live in their own assemblies.
 
 - **Documentation:** [lonebadger.tech/badger-trek](https://lonebadger.tech/badger-trek/) (also as Markdown for AI assistants: [llms.txt](https://www.lonebadger.tech/llms.txt))
@@ -180,7 +182,7 @@ build/mirror-release.sh # after a tagged release: copy its GitHub release files 
 The website pages are generated from `docs/website/` into the site repository:
 
 ```bash
-python3 docs/website/build.py ../badger-website/site
+python3 docs/website/build.py ../badger-platform/sites/lonebadger/site
 ```
 
 The SQL Server conformance tests start SQL Server 2022 with Testcontainers (Docker required) or use `TREK_TEST_SQLSERVER=<connection string>`. They skip when neither is available.

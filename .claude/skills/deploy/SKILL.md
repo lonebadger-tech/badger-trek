@@ -18,7 +18,7 @@ publish step blindly.
 
 ## 1. Preflight (this repo)
 
-- On `dev`, nothing uncommitted except `.claude/`: `git status --short`.
+- On `main`, nothing uncommitted except `.claude/`: `git status --short`.
 - `VERSION` (call it V) agrees in `Directory.Build.props` `<Version>` and `docs/website/build.py` `VERSION`.
 - `docs/website/pages.py` `releases()` has a section for V describing what changed; `RELEASE_DATE` in
   `build.py` is right.
@@ -29,18 +29,18 @@ publish step blindly.
   `TREK_TEST_SQLSERVER` can point at a LocalDB instance instead. If any skip, say so.
 - `az account show` works and shows `brock@lonebadger.tech` (needed by the mirror step; the downloads storage
   account is in the "Azure subscription" subscription). If not, ask the user to run `az login`.
-- `gh auth status` works (the website step pushes to and merges in `lonebadger-tech/badger-website`).
+- `gh auth status` works (the website step pushes to and merges in `lonebadger-tech/badger-platform`, where the site lives in `sites/lonebadger`).
 
 ## 2. Summary for the user
 
-Show V, the commits since the previous tag (`git log --oneline $(git describe --tags --abbrev=0)..dev`), and
+Show V, the commits since the previous tag (`git log --oneline $(git describe --tags --abbrev=0)..main`), and
 what will happen: push tag vV (release workflow: tests, binaries, nuget.org, GitHub release), mirror
 to the downloads container, website update and deploy. Ask to proceed.
 
-## 3. Check dev passed CI
+## 3. Check main passed CI
 
-`dev` only changes through PRs, and CI runs on the PR (not on pushes to `dev`): check the PR that last merged
-into `dev` passed (`gh pr list --state merged --base dev --limit 1`, then `gh pr checks <number>`).
+`main` only changes through PRs, and CI runs on the PR (not on pushes to `main`): check the PR that last merged
+into `main` passed (`gh pr list --state merged --base main --limit 1`, then `gh pr checks <number>`).
 
 ## 4. Tag and release
 
@@ -68,17 +68,16 @@ place: the website build reads sizes and hashes from it.
 
 ## 6. Website
 
-Run `/update-website badger-trek V release` (the account-wide skill; source and product registry in the
-badger-website repo, `skills/update-website/` and `PRODUCTS.md`). It regenerates `site/badger-trek/` with
-`docs/website/build.py` in a temporary worktree of badger-website, opens a PR into `dev`, merges it (which deploys),
-watches the deploy and checks the live pages. Run it from this repo after step 5, so `artifacts/SHA256SUMS` is in
-place. Before it commits, spot-check that the download page shows V and the hashes from `artifacts/SHA256SUMS`.
-After it finishes, check https://www.lonebadger.tech/badger-trek/releases/ shows V and one download link
-returns 200.
+The pages live in badger-platform, `sites/lonebadger/site/badger-trek/` (www.lonebadger.tech). The user runs
+`/update-website badger-trek V release` themselves (the account-wide skill; never start it for them). It regenerates
+the pages with `docs/website/build.py`, opens a PR in badger-platform, merges it (which deploys), watches the deploy
+and checks the live pages. Run it from this repo after step 5, so `artifacts/SHA256SUMS` is in place. Before it
+commits, spot-check that the download page shows V and the hashes from `artifacts/SHA256SUMS`. After it finishes,
+check https://www.lonebadger.tech/badger-trek/releases/ shows V and one download link returns 200.
 
-If the skill isn't available on this machine, do it by hand: in a worktree of badger-website off `origin/dev`, run
-`python3 <this repo>/docs/website/build.py <worktree>/site`, commit `site/badger-trek`, open a PR into
-`dev` and merge it.
+If the skill isn't available on this machine, do it by hand (with the user's go-ahead): in a worktree of
+badger-platform off `origin/main`, run `python3 <this repo>/docs/website/build.py <worktree>/sites/lonebadger/site`,
+commit `sites/lonebadger/site/badger-trek`, open a PR into `main` and merge it.
 
 ## 7. Report
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Builds the Badger Trek pages for lonebadger.tech/badger-trek/.
 
-The site (badger-website repo, site/) is plain static HTML served by Azure Static Web Apps with a CSP that
+The site (badger-platform repo, sites/lonebadger/site/) is plain static HTML served by Azure Static Web Apps with a CSP that
 forbids inline styles and scripts, so this generator emits static pages that use /styles.css plus
 /badger-trek/docs.css, and highlights code at build time.
 
 Usage:
-  python3 docs/website/build.py <site-root>   e.g. ../badger-website/site
+  python3 docs/website/build.py <site-root>   e.g. ../badger-platform/sites/lonebadger/site
 Download sizes and SHA-256 hashes are read from artifacts/SHA256SUMS when present (build/publish.sh).
 """
 import html
@@ -19,8 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-VERSION = "0.8.0"
-RELEASE_DATE = "November 2026"
+VERSION = "0.8.1"
+RELEASE_DATE = "December 2026"
 BASE = "/badger-trek"
 # Where release files are downloaded from: the public Azure blob container build/upload-release.sh fills.
 DOWNLOAD_BASE = f"https://lonebadgerdownloads.blob.core.windows.net/badger-trek/v{VERSION}"

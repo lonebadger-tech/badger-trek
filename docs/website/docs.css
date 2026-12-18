@@ -50,3 +50,9 @@ td code, th code { white-space: nowrap; }
   .sidebar h4 { width: 100%; }
 }
 @media (max-width: 640px) { header { flex-wrap: wrap; } nav { margin-left: 0; flex-wrap: wrap; gap: 12px; } }
+
+/* Home page: the AI assistants band. Only the shared variables, so it follows /styles.css. */
+.ai-band { background: var(--card); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: 16px; padding: 4px 24px 8px; margin: 32px 0; }
+.ai-band h2 { margin-top: 18px; }
+.ai-band ul { padding-left: 20px; }
+.ai-band li { margin: 6px 0; }

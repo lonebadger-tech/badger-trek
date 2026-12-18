@@ -39,14 +39,29 @@ def home():
   <img class="icon" src="{BASE}/icon.svg" alt="Badger Trek icon">
   <div>
     <h1>Badger Trek</h1>
-    <p class="lede">Database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite that you can prove. Free, cross-platform, with real up <em>and</em> down.</p>
+    <p class="lede">Database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite that you can prove, and that your AI assistant can write. Free, cross-platform, with real up <em>and</em> down.</p>
     <div class="actions">
       <a class="button primary" href="{BASE}/download/">Download {VERSION}</a>
       <a class="button" href="{BASE}/docs/quick-start/">Quick start</a>
+      <a class="button" href="{BASE}/docs/ai/">Use it with AI</a>
       <a class="button" href="{BASE}/examples/">Examples</a>
     </div>
   </div>
 </div>
+
+<section class="ai-band" aria-labelledby="ai">
+  <h2 id="ai">Built for AI assistants</h2>
+  <p>Claude, Copilot, Cursor and Codex write good SQL, but not trek's rules: a named change in the plan, a revert for every deploy, never editing what is already deployed. Badger Trek gives them the rules and checks their work.</p>
+  <ul>
+    <li><strong>An MCP server.</strong> <code>trek mcp</code> lets Claude Code, Claude Desktop, VS Code, Cursor and other MCP clients add changes with their deploy, revert and verify scripts, write views and procedures, lint SQL and run <code>plan check</code> through tools, with a guide resource and a <code>write-migration</code> prompt.</li>
+    <li><strong>AGENTS.md in every project.</strong> <code>trek init</code> and <code>trek import</code> write the rules for your database where assistants read them on their own; <code>trek ai-guide</code> prints the full guide for the installed version.</li>
+    <li><strong>Docs in Markdown.</strong> Every page of this site is also Markdown (add <code>index.md</code> to its address), listed in <a href="/llms.txt">llms.txt</a>.</li>
+    <li><strong>Assistants draft, people deploy.</strong> The MCP server reads and writes project files only: it never connects to a database or needs a password. Lint codes with file and line tell the assistant what to fix, and hash certification flags any change edited after it was deployed.</li>
+  </ul>
+  <p>Add it to Claude Code from the repository root, then ask for a change in plain words:</p>
+{sh('''claude mcp add trek -- trek mcp -C db''')}
+  <p><a href="{BASE}/docs/ai/">Set up Claude Desktop, Cursor and VS Code →</a></p>
+</section>
 
 <div class="features">
   <div><h3>SQL Server, PostgreSQL, MySQL, MariaDB, Oracle and SQLite</h3><p>One tool for SQL Server 2019 and later and Azure SQL, PostgreSQL 15 to 18, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3, Oracle 19c and 26ai, and SQLite 3.26 and later. SQLite has its engine built in: a database file, nothing to install. <a href="{BASE}/docs/sqlite/">SQLite</a> · <a href="{BASE}/docs/converting/">Convert between them</a></p></div>
@@ -84,7 +99,7 @@ trek revert --to create-customer -e test''')}
 
 <p><a href="{BASE}/docs/">Documentation</a> · <a href="{BASE}/examples/">Example scripts</a> · <a href="{BASE}/download/">Download</a> · <a href="{BASE}/releases/">What's new</a> · <a href="https://github.com/lonebadger-tech/badger-trek">Source on GitHub</a></p>
 """
-    return Page("", "Badger Trek: hash-certified SQL Server, PostgreSQL, MySQL, MariaDB, Oracle and SQLite migrations", "Free, cross-platform, hash-certified database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite with real up and down, named changes, environments, Entra ID and Always Encrypted.", body)
+    return Page("", "Badger Trek: hash-certified SQL Server, PostgreSQL, MySQL, MariaDB, Oracle and SQLite migrations, built for AI assistants", "Free, cross-platform, hash-certified database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite with real up and down, named changes, environments, Entra ID and Always Encrypted, and an MCP server and AGENTS.md so AI assistants write changes trek can certify.", body)
 
 
 # ---------------------------------------------------------------- download
@@ -180,6 +195,15 @@ def releases():
     body = f"""
 <section class="release" id="v{VERSION}">
   <h2>Version {VERSION} <span class="date">{RELEASE_DATE}</span></h2>
+  <h3>Security updates</h3>
+  <ul>
+    <li>Built with .NET 10.0.16, Microsoft's December 2026 security update. The standalone downloads include that runtime. The .NET tool and the portable build use the .NET 10 runtime installed on the machine: update it to 10.0.16 to get the same fixes</li>
+    <li>Dependencies updated to their latest patch releases: Microsoft.Data.SqlClient 7.1.2, Npgsql 10.0.4, Microsoft.Data.Sqlite 10.0.16, System.Security.Cryptography.Pkcs 10.0.16, SSH.NET 2026.0.1, System.CommandLine 2.0.16 and YamlDotNet 18.1.1</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.8.0">
+  <h2>Version 0.8.0 <span class="date">November 2026</span></h2>
   <h3>Converting: PL/SQL</h3>
   <ul>
     <li><code>trek convert</code> translates Oracle functions, procedures and triggers to PL/pgSQL, and PostgreSQL's to PL/SQL, statement by statement, so converted projects no longer arrive with their code commented out. SQL Server's T-SQL reaches Oracle, and Oracle's PL/SQL reaches SQL Server, by way of PL/pgSQL. See <a href="{BASE}/docs/converting/#oracle">Converting: Oracle</a></li>
@@ -455,6 +479,7 @@ def compare():
   <li><strong>Weak checksums.</strong> SHA-256 over normalized content (CRLF and BOM differences do not matter, everything else does) plus a chain over the order.</li>
   <li><strong>Rollback depending on your checkout.</strong> The database holds the revert script it will need.</li>
   <li><strong>Non-deterministic deployments.</strong> The SQL that runs is the SQL you reviewed, and a rendered-SQL hash records exactly what ran in each environment.</li>
+  <li><strong>AI assistants guessing at the format.</strong> <code>AGENTS.md</code>, <code>trek ai-guide</code> and the <code>trek mcp</code> server give Claude, Copilot, Cursor and other assistants the rules, and <code>plan check</code> tells them what they got wrong. The MCP server never connects to a database. See <a href="{BASE}/docs/ai/">AI assistants</a>.</li>
   <li><strong>SQL Server as a second-class citizen.</strong> Native T-SQL batch splitting, a T-SQL linter, Entra ID, Always Encrypted, Azure SQL connection settings, TDS 8.0.</li>
 </ul>
 <p>Coming from another tool? See <a href="{BASE}/docs/baseline/">Existing databases</a> for adopting a database that is already in production.</p>

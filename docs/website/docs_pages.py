@@ -68,7 +68,7 @@ def pages():
 
 def overview():
     return doc("docs/", "Documentation", "Everything about Badger Trek, from the first change to production pipelines.", f"""
-<p>Badger Trek deploys hand-written SQL changes to SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite, in an order you control, and proves afterwards that every database received exactly what you intended. It is a single command-line tool, <code>trek</code>, for Windows, macOS and Linux.</p>
+<p>Badger Trek deploys hand-written SQL changes to SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite, in an order you control, and proves afterwards that every database received exactly what you intended. It is a single command-line tool, <code>trek</code>, for Windows, macOS and Linux, and it is built to be used by AI assistants as well as people: an MCP server, an <code>AGENTS.md</code> in every project and a guide for each SQL dialect let Claude, Copilot, Cursor and others write changes trek can certify. {link("docs/ai/", "AI assistants")}</p>
 
 <h2>Five ideas</h2>
 <ol>
@@ -84,6 +84,7 @@ def overview():
   <li>New project: {link("docs/install/", "Install")}, then the {link("docs/quick-start/", "Quick start")}.</li>
   <li>Database already in production: {link("docs/baseline/", "Existing databases")}.</li>
   <li>Setting up a pipeline: {link("docs/ci-cd/", "CI/CD")} and {link("docs/authentication/", "Authentication")}.</li>
+  <li>Working with an AI assistant: {link("docs/ai/", "AI assistants")} (the <code>trek mcp</code> server, <code>AGENTS.md</code> and the guide).</li>
   <li>Looking for a script pattern: {link("examples/", "Examples")}.</li>
 </ul>
 
