@@ -1,6 +1,6 @@
 # Badger Trek
 
-Free, cross-platform (Windows, macOS, Linux) database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite with **real up and down**, **named changes instead of version numbers**, and **SHA-256 hash certification** of everything that reaches a database. Built for AI assistants: an MCP server (`trek mcp`), an `AGENTS.md` in every project and a guide for each SQL dialect (see [AI assistants](#ai-assistants)).
+Free, cross-platform (Windows, macOS, Linux) database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite with **real up and down**, **named changes instead of version numbers**, and **SHA-256 hash certification** of everything that reaches a database. Built for AI assistants: an `AGENTS.md` in every project, a guide for each SQL dialect, and either the plain CLI with `--json` output or an MCP server (`trek mcp`) (see [AI assistants](#ai-assistants)).
 
 Documentation: [lonebadger.tech/badger-trek](https://lonebadger.tech/badger-trek/)
 
@@ -33,7 +33,14 @@ trek deploy -C db
 
 ## AI assistants
 
-New projects get an `AGENTS.md` with the rules for writing changes, `trek ai-guide` prints the full guide, and `trek mcp -C db` is an MCP server for Claude, VS Code, Cursor and other clients (project files only; it never connects to a database):
+New projects get an `AGENTS.md` with the rules for writing changes, and `trek ai-guide` prints the full guide. Assistants that run shell commands use the CLI as it is, with `--json` for machine-readable output:
+
+```bash
+trek add add-customer-email --requires create-customer -C db
+trek plan check --json -C db
+```
+
+If you prefer MCP, `trek mcp -C db` is an MCP server for Claude, VS Code, Cursor and other clients (project files only; it never connects to a database):
 
 ```bash
 claude mcp add trek -- trek mcp -C db

@@ -6,7 +6,7 @@
 
 Free, open-source, cross-platform (Windows, macOS, Linux) database migrations with **real up and down**, **named changes instead of version numbers**, and **SHA-256 hash certification** of everything that reaches a database.
 
-**Built for AI assistants:** `trek mcp` is an MCP server for Claude Code, Claude Desktop, VS Code, Cursor and other clients, every project gets an `AGENTS.md`, and `trek ai-guide` prints the rules for each SQL dialect, so assistants write changes trek can certify. The MCP server only touches project files and never connects to a database: assistants draft, people deploy. See [AI assistants](#ai-assistants).
+**Built for AI assistants:** every project gets an `AGENTS.md` and `trek ai-guide` prints the rules for each SQL dialect, so assistants write changes trek can certify. They can drive the plain CLI (`trek add`, `trek plan check --json`; nothing to set up) or, if you prefer, `trek mcp`, an MCP server for Claude Code, Claude Desktop, VS Code, Cursor and other clients. The MCP server only touches project files and never connects to a database: assistants draft, people deploy. See [AI assistants](#ai-assistants).
 
 Providers: **SQL Server / Azure SQL**, **PostgreSQL** (`trek init --provider postgresql`), **MySQL** (`trek init --provider mysql`), **MariaDB** (`trek init --provider mariadb`), **Oracle** (`trek init --provider oracle`) and **SQLite** (`trek init --provider sqlite`). The engine is vendor-neutral: providers live in their own assemblies.
 
@@ -115,7 +115,7 @@ Global options: `-C <dir>`, `--bundle <file>`, `-e <environment>`, `--var name=v
 
 ### AI assistants
 
-`trek init` writes an `AGENTS.md` that tells Claude, Copilot, Cursor and other assistants how to write changes trek can certify, and `trek ai-guide` prints the full guide ([docs/ai-guide.md](docs/ai-guide.md)). For assistants that support MCP, `trek mcp -C db` exposes the same rules as tools, for example `claude mcp add trek -- trek mcp -C db`. The server only reads and writes project files: people still deploy.
+`trek init` writes an `AGENTS.md` that tells Claude, Copilot, Cursor and other assistants how to write changes trek can certify, and `trek ai-guide` prints the full guide ([docs/ai-guide.md](docs/ai-guide.md)). Assistants that run shell commands need nothing else: they use the CLI (`trek add`, `trek plan check --json`, `trek render`), and `--json` gives them machine-readable output. If you prefer MCP, `trek mcp -C db` exposes the same rules as tools, for example `claude mcp add trek -- trek mcp -C db`. The server only reads and writes project files: people still deploy.
 
 ### System-versioned tables and partitions
 

@@ -51,16 +51,22 @@ def home():
 
 <section class="ai-band" aria-labelledby="ai">
   <h2 id="ai">Built for AI assistants</h2>
-  <p>Claude, Copilot, Cursor and Codex write good SQL, but not trek's rules: a named change in the plan, a revert for every deploy, never editing what is already deployed. Badger Trek gives them the rules and checks their work.</p>
+  <p>Claude, Copilot, Cursor and Codex write good SQL, but not trek's rules: a named change in the plan, a revert for every deploy, never editing what is already deployed. Badger Trek gives them the rules and checks their work, through the command line or MCP: your choice.</p>
   <ul>
-    <li><strong>An MCP server.</strong> <code>trek mcp</code> lets Claude Code, Claude Desktop, VS Code, Cursor and other MCP clients add changes with their deploy, revert and verify scripts, write views and procedures, lint SQL and run <code>plan check</code> through tools, with a guide resource and a <code>write-migration</code> prompt.</li>
-    <li><strong>AGENTS.md in every project.</strong> <code>trek init</code> and <code>trek import</code> write the rules for your database where assistants read them on their own; <code>trek ai-guide</code> prints the full guide for the installed version.</li>
+    <li><strong>The CLI, nothing to set up.</strong> An assistant that runs shell commands (Claude Code, Codex, Cursor, Copilot's agent mode) works with <code>trek</code> as it is: <code>trek add</code> creates a change and its scripts, <code>trek plan check --json</code> returns every lint finding with its code, file and line, and <code>trek render</code> shows the SQL an environment will get. No server, no config, and you see each command it runs.</li>
+    <li><strong>AGENTS.md in every project.</strong> <code>trek init</code> and <code>trek import</code> write the rules for your database, and the commands to use, where assistants read them on their own; <code>trek ai-guide</code> prints the full guide for the installed version.</li>
+    <li><strong>Or the MCP server.</strong> For assistants that prefer tools, or can't run commands, <code>trek mcp</code> lets Claude Code, Claude Desktop, VS Code, Cursor and other MCP clients do the same through tools: add changes with their deploy, revert and verify scripts, write views and procedures, lint SQL and run <code>plan check</code>, with a guide resource and a <code>write-migration</code> prompt.</li>
     <li><strong>Docs in Markdown.</strong> Every page of this site is also Markdown (add <code>index.md</code> to its address), listed in <a href="/llms.txt">llms.txt</a>.</li>
     <li><strong>Assistants draft, people deploy.</strong> The MCP server reads and writes project files only: it never connects to a database or needs a password. Lint codes with file and line tell the assistant what to fix, and hash certification flags any change edited after it was deployed.</li>
   </ul>
-  <p>Add it to Claude Code from the repository root, then ask for a change in plain words:</p>
-{sh('''claude mcp add trek -- trek mcp -C db''')}
-  <p><a href="{BASE}/docs/ai/">Set up Claude Desktop, Cursor and VS Code →</a></p>
+  <p>With the CLI, install trek and ask for a change in plain words: <code>AGENTS.md</code> points the assistant at the commands. To use MCP instead, add the server once (Claude Code, from the repository root):</p>
+{sh('''# CLI: nothing to add. The assistant runs, for example:
+trek add add-customer-email --requires create-customer -C db
+trek plan check --json -C db
+
+# MCP: register the server instead
+claude mcp add trek -- trek mcp -C db''')}
+  <p><a href="{BASE}/docs/ai/">CLI or MCP, and setting up Claude Desktop, Cursor and VS Code →</a></p>
 </section>
 
 <div class="features">
@@ -99,7 +105,7 @@ trek revert --to create-customer -e test''')}
 
 <p><a href="{BASE}/docs/">Documentation</a> · <a href="{BASE}/examples/">Example scripts</a> · <a href="{BASE}/download/">Download</a> · <a href="{BASE}/releases/">What's new</a> · <a href="https://github.com/lonebadger-tech/badger-trek">Source on GitHub</a></p>
 """
-    return Page("", "Badger Trek: hash-certified SQL Server, PostgreSQL, MySQL, MariaDB, Oracle and SQLite migrations, built for AI assistants", "Free, cross-platform, hash-certified database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite with real up and down, named changes, environments, Entra ID and Always Encrypted, and an MCP server and AGENTS.md so AI assistants write changes trek can certify.", body)
+    return Page("", "Badger Trek: hash-certified SQL Server, PostgreSQL, MySQL, MariaDB, Oracle and SQLite migrations, built for AI assistants", "Free, cross-platform, hash-certified database migrations for SQL Server, Azure SQL, PostgreSQL, MySQL, MariaDB, Oracle and SQLite with real up and down, named changes, environments, Entra ID and Always Encrypted, and AGENTS.md, a JSON-speaking CLI and an MCP server so AI assistants write changes trek can certify.", body)
 
 
 # ---------------------------------------------------------------- download
@@ -479,7 +485,7 @@ def compare():
   <li><strong>Weak checksums.</strong> SHA-256 over normalized content (CRLF and BOM differences do not matter, everything else does) plus a chain over the order.</li>
   <li><strong>Rollback depending on your checkout.</strong> The database holds the revert script it will need.</li>
   <li><strong>Non-deterministic deployments.</strong> The SQL that runs is the SQL you reviewed, and a rendered-SQL hash records exactly what ran in each environment.</li>
-  <li><strong>AI assistants guessing at the format.</strong> <code>AGENTS.md</code>, <code>trek ai-guide</code> and the <code>trek mcp</code> server give Claude, Copilot, Cursor and other assistants the rules, and <code>plan check</code> tells them what they got wrong. The MCP server never connects to a database. See <a href="{BASE}/docs/ai/">AI assistants</a>.</li>
+  <li><strong>AI assistants guessing at the format.</strong> <code>AGENTS.md</code> and <code>trek ai-guide</code> give Claude, Copilot, Cursor and other assistants the rules, they work through the plain CLI (with <code>--json</code>) or the <code>trek mcp</code> server, and <code>plan check</code> tells them what they got wrong. The MCP server never connects to a database. See <a href="{BASE}/docs/ai/">AI assistants</a>.</li>
   <li><strong>SQL Server as a second-class citizen.</strong> Native T-SQL batch splitting, a T-SQL linter, Entra ID, Always Encrypted, Azure SQL connection settings, TDS 8.0.</li>
 </ul>
 <p>Coming from another tool? See <a href="{BASE}/docs/baseline/">Existing databases</a> for adopting a database that is already in production.</p>
