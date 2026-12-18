@@ -123,7 +123,7 @@ Write them in changes like any other schema. The schema fingerprint records syst
 
 ## Configuration
 
-`trek.yaml` holds the provider, shared variables and named **environments** (dev, test, prod...). Environments inherit from each other with `extends`; names starting with `_` are templates.
+`trek.yaml` holds the provider, shared variables and named **environments**, as many as you need and named your way (dev, integration, qa, staging, preprod, prod...). Environments inherit from each other with `extends`; names starting with `_` are templates.
 
 ```yaml
 provider: sqlserver

@@ -74,7 +74,7 @@ claude mcp add trek -- trek mcp -C db''')}
   <div><h3>Named changes, no collisions</h3><p>Changes have names, not version numbers. The plan file merges with git's union driver, so two developers adding changes the same day never collide.</p></div>
   <div><h3>Hash-certified</h3><p>SHA-256 per change and a hash chain over the whole plan. Same head hash means byte-identical history on every machine and environment.</p></div>
   <div><h3>Real down, for free</h3><p>Revert scripts are first-class. They are stored in the database at deploy time, so rollback works from any branch, even after the change is gone.</p></div>
-  <div><h3>Environments built in</h3><p>dev, test, prod with inheritance, protected environments, fix-forward production, and a database that remembers which environment owns it.</p></div>
+  <div><h3>Your environments, your names</h3><p>As many as you need, named your way: dev, integration, qa, staging, preprod, uat, prod or anything else. Inheritance, protected environments, fix-forward production, and a database that remembers which environment owns it.</p></div>
   <div><h3>Every Entra ID flow</h3><p>Browser and device code with MFA (cached between runs), managed identity, service principals, workload identity, Azure CLI, pipelines, plus SQL and Windows auth.</p></div>
   <div><h3>Always Encrypted keys</h3><p>Scripts use the same key names everywhere; each environment brings its own column master keys. Badger Trek provisions and rotates them.</p></div>
   <div><h3>Variables that render</h3><p><code>[calc_{{env}}]</code> becomes <code>[calc_test]</code> in test. Built-ins, nested variables, per-environment values, and a hash of the SQL that actually ran.</p></div>

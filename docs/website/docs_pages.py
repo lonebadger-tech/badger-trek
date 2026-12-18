@@ -669,7 +669,7 @@ ALTER PARTITION FUNCTION pfOrderDate() SPLIT RANGE ('2027-01-01');''', "changes/
 # ---------------------------------------------------------------- configure
 
 def environments():
-    return doc("docs/environments/", "Environments", "trek.yaml: dev, test, prod and everything that differs between them.", f"""
+    return doc("docs/environments/", "Environments", "trek.yaml: as many environments as you need, named your way, and everything that differs between them.", f"""
 {yaml('''provider: sqlserver
 defaultEnvironment: dev                # also: TREK_ENV, or --env / -e
 
@@ -686,6 +686,15 @@ environments:
     extends: _azure
     host: myapp-dev.database.windows.net
 
+  qa:
+    extends: _azure
+    host: myapp-qa.database.windows.net
+
+  staging:
+    extends: _azure
+    host: myapp-staging.database.windows.net
+    protected: true
+
   prod:
     extends: _azure
     description: Production
@@ -693,6 +702,9 @@ environments:
     protected: true
     allowRevert: false
     ordering: strict''', "trek.yaml")}
+
+<h2 id="names">Any number, any names</h2>
+<p>trek has no built-in list of environments. Define as many as your pipeline has and name them as your team does: <code>integration</code>, <code>qa</code>, <code>uat</code>, <code>staging</code>, <code>preprod</code>, <code>prod-eu</code>, <code>Production_Main</code>. Nothing is special about <code>dev</code> or <code>prod</code>: what an environment allows comes from its settings (<code>protected</code>, <code>allowRevert</code>, <code>ordering</code>), never from its name. The one rule is that a name starting with <code>_</code> is a template, used only through <code>extends</code>. The name is also the <code>environments/&lt;name&gt;/</code> folder for that environment's own scripts and the value of <code>{{env}}</code> in scripts, so stick to names your file system and your SQL are happy with.</p>
 
 <h2>Inheritance</h2>
 <p><code>extends</code> names another environment (or template) to start from. Maps merge key by key, so <code>entra:</code> in a child adds to the template's <code>entra:</code>; values and lists are replaced. Chains are allowed, cycles are errors. <code>trek env show -e prod</code> prints the merged result with secrets masked; <code>trek env list</code> shows every environment.</p>
