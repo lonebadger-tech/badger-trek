@@ -75,8 +75,8 @@ claude mcp add trek -- trek mcp -C db''')}
   <div><h3>Hash-certified</h3><p>SHA-256 per change and a hash chain over the whole plan. Same head hash means byte-identical history on every machine and environment.</p></div>
   <div><h3>Real down, for free</h3><p>Revert scripts are first-class. They are stored in the database at deploy time, so rollback works from any branch, even after the change is gone.</p></div>
   <div><h3>Your environments, your names</h3><p>As many as you need, named your way: dev, integration, qa, staging, preprod, uat, prod or anything else. Inheritance, protected environments, fix-forward production, and a database that remembers which environment owns it.</p></div>
-  <div><h3>Every Entra ID flow</h3><p>Browser and device code with MFA (cached between runs), managed identity, service principals, workload identity, Azure CLI, pipelines, plus SQL and Windows auth.</p></div>
-  <div><h3>Always Encrypted keys</h3><p>Scripts use the same key names everywhere; each environment brings its own column master keys. Badger Trek provisions and rotates them.</p></div>
+  <div><h3>Every Entra ID flow</h3><p>Browser and device code with MFA (cached between runs), managed identity, service principals, workload identity, Azure CLI and pipelines for Azure SQL, Azure Database for PostgreSQL and MySQL; plus passwords, Windows and Kerberos auth, client certificates and Oracle wallets.</p></div>
+  <div><h3>SQL Server Always Encrypted</h3><p>Scripts use the same key names everywhere; each environment brings its own column master keys. Badger Trek provisions and rotates them.</p></div>
   <div><h3>Variables that render</h3><p><code>[calc_{{env}}]</code> becomes <code>[calc_test]</code> in test. Built-ins, nested variables, per-environment values, and a hash of the SQL that actually ran.</p></div>
   <div><h3>Safe by default</h3><p>A deploy lock for concurrent pipelines, transactional changes with verify scripts, a linter for each SQL dialect, drift detection, and edited-after-deploy detection.</p></div>
   <div><h3>One binary, any OS</h3><p>Windows, macOS and Linux (x64 and Arm), or a .NET tool. No Java, no Perl, no sqlcmd. Connects through SSH bastions too.</p></div>
@@ -519,6 +519,56 @@ IF INDEXPROPERTY(OBJECT_ID(N'dbo.Customer'), N'UX_Customer_Email', 'IsUnique') <
     THROW 50000, N'UX_Customer_Email is missing or not unique', 1;''', "changes/create-customer/verify.sql"),
        sh('''trek add create-customer --note "customer table"'''))
 
+    ex("every-database", "The same table in every database", f"<p>Most examples on this page are T-SQL for SQL Server, but every pattern (deploy, the exact opposite in revert, a verify script that fails when the change is missing) is the same in every database. Here is the table above in each one's own SQL. Each database's page has more: <a href='{BASE}/docs/postgresql/'>PostgreSQL</a>, <a href='{BASE}/docs/mysql/'>MySQL</a>, <a href='{BASE}/docs/mariadb/'>MariaDB</a>, <a href='{BASE}/docs/oracle/'>Oracle</a>, <a href='{BASE}/docs/sqlite/'>SQLite</a>.</p>",
+       "<h3>PostgreSQL</h3>",
+       sql('''CREATE TABLE public.customer (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name varchar(200) NOT NULL,
+    email varchar(320),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX customer_email_key ON public.customer (email) WHERE email IS NOT NULL;''', "changes/create-customer/deploy.sql"),
+       sql('''DROP TABLE public.customer;''', "changes/create-customer/revert.sql"),
+       sql('''DO $$
+BEGIN
+    IF to_regclass('public.customer_email_key') IS NULL THEN
+        RAISE EXCEPTION 'customer_email_key is missing';
+    END IF;
+END $$;''', "changes/create-customer/verify.sql"),
+       "<h3>MySQL and MariaDB</h3><p>DDL commits as it runs here, so keep a change to one table and let verify catch a partial deploy.</p>",
+       sql('''CREATE TABLE customer (
+    id int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name varchar(200) NOT NULL,
+    email varchar(320) NULL,
+    created_at datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY ux_customer_email (email)
+);''', "changes/create-customer/deploy.sql"),
+       sql('''DROP TABLE customer;''', "changes/create-customer/revert.sql"),
+       sql('''SELECT id, name, email, created_at FROM customer LIMIT 0;   -- fails if the table or a column is missing''', "changes/create-customer/verify.sql"),
+       "<h3>Oracle</h3>",
+       sql('''CREATE TABLE customer (
+    id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR2(200 CHAR) NOT NULL,
+    email VARCHAR2(320 CHAR),
+    created_at TIMESTAMP(3) DEFAULT SYSTIMESTAMP NOT NULL
+);
+
+CREATE UNIQUE INDEX ux_customer_email ON customer (email);''', "changes/create-customer/deploy.sql"),
+       sql('''DROP TABLE customer PURGE;''', "changes/create-customer/revert.sql"),
+       sql('''SELECT id, name, email, created_at FROM customer WHERE 1 = 0;''', "changes/create-customer/verify.sql"),
+       "<h3>SQLite</h3>",
+       sql('''CREATE TABLE customer (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE UNIQUE INDEX customer_email_key ON customer (email) WHERE email IS NOT NULL;''', "changes/create-customer/deploy.sql"),
+       sql('''DROP TABLE customer;''', "changes/create-customer/revert.sql"),
+       sql('''SELECT id, name, email, created_at FROM customer LIMIT 0;''', "changes/create-customer/verify.sql"))
+
     ex("add-column", "Add a NOT NULL column to a table with data", "<p>Add it nullable, backfill, then tighten. Batches separated by <code>GO</code> run in order inside the change's transaction. Name constraints explicitly: system-generated names differ between servers.</p>",
        sql('''ALTER TABLE dbo.Customer ADD Status tinyint NULL;
 GO
@@ -558,7 +608,7 @@ ALTER TABLE dbo.Customer DROP COLUMN FirstName, LastName;''', "changes/split-cus
 DROP TABLE dbo.LegacyOrder;''', "changes/drop-legacy-orders/deploy.sql"),
        sh('''trek add drop-legacy-orders --irreversible'''))
 
-    ex("notx", "Statements that cannot run in a transaction", "<p>SQL Server refuses some statements inside a transaction (<code>ALTER DATABASE</code>, full-text DDL, <code>RECONFIGURE</code>, resumable index operations). The linter catches them; mark the change <code>!notx</code> and make the script safe to re-run, because a failure halfway leaves partial work.</p>",
+    ex("notx", "Statements that cannot run in a transaction", "<p>Every database refuses some statements inside a transaction: on SQL Server <code>ALTER DATABASE</code>, full-text DDL, <code>RECONFIGURE</code> and resumable index operations; on PostgreSQL <code>CREATE INDEX CONCURRENTLY</code>; on SQLite <code>VACUUM</code>. The linter catches them; mark the change <code>!notx</code> and make the script safe to re-run, because a failure halfway leaves partial work.</p>",
        sql('''IF NOT EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = N'ftCatalog')
     CREATE FULLTEXT CATALOG ftCatalog;
 GO
@@ -606,7 +656,7 @@ environments:
     schemaFingerprint:
       partitionBoundaries: ignore      # a job splits new partitions every month''', "trek.yaml"))
 
-    ex("repeatable", "Views, procedures and functions (repeatables)", "<p>Programmable objects live in <code>repeatable/</code> and use <code>CREATE OR ALTER</code>. Badger Trek re-applies one only when its hash changes, after all changes, in dependency order. Declare dependencies with a header.</p>",
+    ex("repeatable", "Views, procedures and functions (repeatables)", "<p>Programmable objects live in <code>repeatable/</code> and are written to run again over the previous definition: <code>CREATE OR ALTER</code> on SQL Server (below), <code>CREATE OR REPLACE</code> on PostgreSQL, MariaDB and Oracle, <code>DROP ... IF EXISTS</code> then <code>CREATE</code> on MySQL and SQLite. Badger Trek re-applies one only when its hash changes, after all changes, in dependency order. Declare dependencies with a header.</p>",
        sql('''CREATE OR ALTER VIEW dbo.vActiveCustomer
 AS
 SELECT Id, Name, EmailAddress
@@ -831,6 +881,6 @@ jobs:
       systemAccessToken: ${env:SYSTEM_ACCESSTOKEN}''', "trek.yaml"))
 
     toc = '<div class="toc"><strong>Examples</strong><ul>' + "".join(f'<li><a href="#{a}">{t}</a></li>' for a, t, _ in sections) + "</ul></div>"
-    body = toc + "".join(s for _, _, s in sections) + f'<p>A runnable sample project is in the repository under <a href="https://github.com/lonebadger-tech/badger-trek/tree/dev/samples/demo-db">samples/demo-db</a>. For every option, see the <a href="{BASE}/docs/">documentation</a>.</p>'
-    return Page("examples/", "Badger Trek examples", "Example migration scripts, plans and configuration for Badger Trek.", body,
-                heading="Examples", lede="Copy-ready scripts for common SQL Server changes, plus configuration and CI pipelines.", wide=True)
+    body = toc + "".join(s for _, _, s in sections) + f'<p>A runnable sample project is in the repository under <a href="https://github.com/lonebadger-tech/badger-trek/tree/main/samples/demo-db">samples/demo-db</a>. For every option, see the <a href="{BASE}/docs/">documentation</a>.</p>'
+    return Page("examples/", "Badger Trek examples", "Example migration scripts for SQL Server, PostgreSQL, MySQL, MariaDB, Oracle and SQLite, plans and configuration for Badger Trek.", body,
+                heading="Examples", lede="Copy-ready scripts for common changes, in SQL Server, PostgreSQL, MySQL, MariaDB, Oracle and SQLite, plus configuration and CI pipelines.", wide=True)
