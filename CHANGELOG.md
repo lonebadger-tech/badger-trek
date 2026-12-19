@@ -2,6 +2,17 @@
 
 All notable changes to Badger Trek. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The website's [version history](https://lonebadger.tech/badger-trek/releases/) has the full release notes.
 
+## 0.9.0 (December 2026)
+
+### Added
+
+- `scope:` limits a project to the part of a database it owns, for databases that several projects share. It takes `include` and `exclude` lists of name patterns (`billing`, `dbo.Billing_*`, `app.Order*`), at the top of `trek.yaml` for every environment or on one environment. The schema fingerprint (`trek verify`, `trek diff-schema`) and generated changes (`trek add --from-diff`, `diff-schema --script`) then see only what is in scope, so another project's deploy is no longer reported as drift. It works on every database, by schema, by table prefix or object by object, including projects that share a schema.
+- A deploy records the fingerprint again when the scope has changed since it was recorded, even with nothing to deploy; until then `trek verify` warns instead of reporting drift.
+
+### Changed
+
+- Provider authors: `SchemaEntry` has a `Name` (the object's name without its kind) that scope patterns match; by default it is the key after its first space. `SchemaScriptOptions` has a `Scope`.
+
 ## 0.8.2 (December 2026)
 
 ### Fixed

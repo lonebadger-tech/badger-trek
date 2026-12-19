@@ -195,6 +195,113 @@ public sealed class TemporalAndPartitionTests(SqlServerFixture fixture)
         Assert.Contains("module|V |dbo.v|CREATE VIEW dbo.v AS SELECT 1 AS x;", dumps[0], StringComparison.Ordinal);
     }
 
+    [SkippableFact]
+    public async Task Two_projects_in_one_database_each_fingerprint_only_their_own_schema()
+    {
+        Skip.If(fixture.MasterConnectionString is null, fixture.UnavailableReason);
+        await using var db = await DatabaseAsync();
+        await using var session = await provider.OpenSessionAsync(db.Environment(), SessionContext.Empty, CancellationToken.None);
+        foreach (var app in new[] { "billing", "sales" })
+        {
+            foreach (var sql in new[]
+            {
+                $"CREATE SCHEMA {app};",
+                $"CREATE SCHEMA trek_{app};",
+                $"CREATE TABLE trek_{app}.changes (id int NOT NULL PRIMARY KEY);",
+                $"CREATE TABLE {app}.Doc (id int NOT NULL PRIMARY KEY, total decimal(9,2) NOT NULL DEFAULT 0, CONSTRAINT CK_{app}_total CHECK (total >= 0));",
+                $"CREATE INDEX IX_Doc_total ON {app}.Doc (total);",
+                $"CREATE VIEW {app}.vDoc AS SELECT id FROM {app}.Doc;",
+                $"CREATE PROCEDURE {app}.GetDoc AS SELECT id FROM {app}.Doc;",
+                $"CREATE SEQUENCE {app}.DocNo AS int START WITH 1;",
+                $"CREATE TYPE {app}.Money2 FROM decimal(9,2);",
+            })
+            {
+                await session.ExecuteAsync(sql, null, CancellationToken.None);
+            }
+        }
+
+        var billing = new SchemaScope(["billing"], []);
+        var before = billing.Filter(provider.Schema, await provider.Schema.CaptureAsync(session, "trek_billing", CancellationToken.None));
+        Assert.Contains("schema|billing", before, StringComparison.Ordinal);
+        Assert.Contains("module|P |billing.GetDoc|", before, StringComparison.Ordinal);
+        Assert.Contains("column|billing.Doc|", before, StringComparison.Ordinal);
+        Assert.DoesNotContain("sales", before, StringComparison.Ordinal);
+
+        // The other project changes its schema and its journal: this project's fingerprint does not move.
+        await session.ExecuteAsync("ALTER TABLE sales.Doc ADD note nvarchar(50) NULL;", null, CancellationToken.None);
+        await session.ExecuteAsync("CREATE TABLE trek_sales.events (id int NOT NULL);", null, CancellationToken.None);
+        Assert.Equal(before, billing.Filter(provider.Schema, await provider.Schema.CaptureAsync(session, "trek_billing", CancellationToken.None)));
+
+        await session.ExecuteAsync("ALTER TABLE billing.Doc ADD note nvarchar(50) NULL;", null, CancellationToken.None);
+        Assert.NotEqual(before, billing.Filter(provider.Schema, await provider.Schema.CaptureAsync(session, "trek_billing", CancellationToken.None)));
+    }
+
+    [SkippableFact]
+    public async Task Two_projects_that_share_a_schema_each_verify_only_their_own_tables()
+    {
+        Skip.If(fixture.MasterConnectionString is null, fixture.UnavailableReason);
+        await using var db = await DatabaseAsync();
+        await using (var setup = await provider.OpenSessionAsync(db.Environment(), SessionContext.Empty, CancellationToken.None))
+        {
+            await setup.ExecuteAsync("CREATE SCHEMA app;", null, CancellationToken.None);
+        }
+
+        // Both projects work in schema app: orders owns Order*, stock owns Stock* and one procedure.
+        var ordersEnv = db.Environment() with { StateSchema = "trek_orders", Scope = new SchemaScope(["app.Order*"], []) };
+        var stockEnv = db.Environment() with { StateSchema = "trek_stock", Scope = new SchemaScope(["app.Stock*", "app.GetStock"], []) };
+        using var orders = new ProjectDir();
+        using var stock = new ProjectDir();
+        orders.Change("order", "CREATE TABLE app.[Order] (Id int NOT NULL CONSTRAINT PK_Order PRIMARY KEY);\nCREATE TABLE app.OrderLine (Id int NOT NULL, OrderId int NOT NULL CONSTRAINT FK_OrderLine_Order REFERENCES app.[Order] (Id));", "DROP TABLE app.OrderLine;\nDROP TABLE app.[Order];");
+        stock.Change("stock", "CREATE TABLE app.Stock (Id int NOT NULL CONSTRAINT PK_Stock PRIMARY KEY, Qty int NOT NULL);\nGO\nCREATE PROCEDURE app.GetStock AS SELECT Id, Qty FROM app.Stock;", "DROP PROCEDURE app.GetStock;\nDROP TABLE app.Stock;");
+
+        await using (var o = await EngineAsync(ordersEnv, orders))
+        {
+            await o.Engine.DeployAsync(new DeployOptions());
+        }
+
+        await using (var s = await EngineAsync(stockEnv, stock))
+        {
+            await s.Engine.DeployAsync(new DeployOptions());
+            var dump = await s.Engine.CaptureSchemaAsync();
+            Assert.Contains("column|app.Stock|", dump, StringComparison.Ordinal);
+            Assert.Contains("module|P |app.GetStock|", dump, StringComparison.Ordinal);
+            Assert.DoesNotContain("Order", dump, StringComparison.Ordinal);
+            Assert.DoesNotContain("trek_", dump, StringComparison.Ordinal);
+        }
+
+        // Each project deployed after the other one changed the schema they share: neither sees drift.
+        await using (var o = await EngineAsync(ordersEnv, orders))
+        {
+            var result = await o.Engine.VerifyAsync();
+            Assert.False(result.Drifted);
+            Assert.True(result.Ok, string.Join("; ", result.Problems));
+        }
+
+        // stock deploys another change: still no drift for orders.
+        stock.Change("stock-location", "ALTER TABLE app.Stock ADD Location nvarchar(20) NULL;\nCREATE TABLE app.StockMove (Id int NOT NULL);", "DROP TABLE app.StockMove;\nALTER TABLE app.Stock DROP COLUMN Location;");
+        await using (var s = await EngineAsync(stockEnv, stock))
+        {
+            await s.Engine.DeployAsync(new DeployOptions());
+            Assert.True((await s.Engine.VerifyAsync()).Ok);
+        }
+
+        await using (var o = await EngineAsync(ordersEnv, orders))
+        {
+            Assert.True((await o.Engine.VerifyAsync()).Ok);
+
+            // A change outside trek to an orders table is drift for orders only.
+            await o.Session.ExecuteAsync("ALTER TABLE app.OrderLine ADD Hotfix int NULL;", null, CancellationToken.None);
+            var result = await o.Engine.VerifyAsync();
+            Assert.True(result.Drifted);
+            Assert.False(result.Ok);
+        }
+
+        await using (var s = await EngineAsync(stockEnv, stock))
+        {
+            Assert.True((await s.Engine.VerifyAsync()).Ok);
+        }
+    }
+
     [Fact]
     public void Fingerprint_settings_are_validated()
     {

@@ -482,7 +482,7 @@ public sealed class MigrationEngine
         if (provider.Capabilities.SupportsSchemaFingerprint && status.Applied.Count > 0)
         {
             recorded = (await provider.StateStore.GetLatestSchemaSnapshotAsync(session, Schema, cancellationToken).ConfigureAwait(false))?.Fingerprint;
-            var dump = await provider.Schema.CaptureAsync(session, Schema, cancellationToken).ConfigureAwait(false);
+            var dump = await CaptureScopedAsync(cancellationToken).ConfigureAwait(false);
             live = ContentHasher.Hash(dump);
             if (recorded is null)
             {
@@ -493,6 +493,10 @@ public sealed class MigrationEngine
                 if (await RecordedWithOtherSchemaFormatAsync(cancellationToken).ConfigureAwait(false))
                 {
                     log.Warn("the recorded schema fingerprint was taken by an older version of trek whose fingerprint format differs, so drift cannot be checked; the next deploy records a new one.");
+                }
+                else if (await RecordedWithOtherScopeAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    log.Warn("the recorded schema fingerprint was taken with a different 'scope' than this environment has now, so drift cannot be checked; the next deploy records a new one.");
                 }
                 else
                 {
@@ -687,8 +691,32 @@ public sealed class MigrationEngine
     /// <summary>The live schema dump (for 'trek diff-schema').</summary>
     public Task<string> CaptureSchemaAsync(CancellationToken cancellationToken = default) =>
         provider.Capabilities.SupportsSchemaFingerprint
-            ? provider.Schema.CaptureAsync(session, Schema, cancellationToken)
+            ? CaptureScopedAsync(cancellationToken)
             : throw new MigrationException($"{provider.DisplayName} does not support schema fingerprints.");
+
+    /// <summary>The live schema dump, limited to the environment's <see cref="DeploymentEnvironment.Scope"/>.</summary>
+    private async Task<string> CaptureScopedAsync(CancellationToken cancellationToken)
+    {
+        var all = await provider.Schema.CaptureAsync(session, Schema, cancellationToken).ConfigureAwait(false);
+        var scoped = environment.Scope.Filter(provider.Schema, all);
+        if (scoped.Length == 0 && all.Length > 0)
+        {
+            // A pattern that matches nothing would make every verify pass: say so.
+            log.Warn($"nothing in the database is in this environment's scope ({environment.Scope}), so the schema fingerprint is empty and drift cannot be seen. Patterns match names as 'trek diff-schema' prints them.");
+        }
+
+        return scoped;
+    }
+
+    /// <summary>The meta key recording the <see cref="SchemaScope.Identity"/> of the last snapshot (absent = everything).</summary>
+    public const string SchemaScopeMetaKey = "schema_scope";
+
+    /// <summary>True when the last snapshot was recorded with a different scope than the environment has now.</summary>
+    public async Task<bool> RecordedWithOtherScopeAsync(CancellationToken cancellationToken = default)
+    {
+        var recorded = await provider.StateStore.GetMetaAsync(session, Schema, SchemaScopeMetaKey, cancellationToken).ConfigureAwait(false) ?? string.Empty;
+        return !string.Equals(recorded, environment.Scope.Identity, StringComparison.Ordinal);
+    }
 
     /// <summary>The meta key recording <see cref="ISchemaInspector.FormatVersion"/> of the last snapshot (absent = 1).</summary>
     public const string SchemaFormatMetaKey = "schema_format";
@@ -1063,7 +1091,10 @@ public sealed class MigrationEngine
         }
     }
 
-    /// <summary>Changes are applied but no fingerprint was ever recorded (e.g. an earlier capture failed): a deploy records one.</summary>
+    /// <summary>
+    /// Changes are applied but no fingerprint was ever recorded (e.g. an earlier capture failed), or the one recorded
+    /// was taken with another scope: a deploy records one.
+    /// </summary>
     private async Task<bool> SnapshotMissingAsync(CancellationToken cancellationToken)
     {
         if (!provider.Capabilities.SupportsSchemaFingerprint || !await JournalExistsAsync(cancellationToken).ConfigureAwait(false))
@@ -1072,7 +1103,8 @@ public sealed class MigrationEngine
         }
 
         return (await provider.StateStore.GetAppliedChangesAsync(session, Schema, cancellationToken).ConfigureAwait(false)).Count > 0
-            && await provider.StateStore.GetLatestSchemaSnapshotAsync(session, Schema, cancellationToken).ConfigureAwait(false) is null;
+            && (await provider.StateStore.GetLatestSchemaSnapshotAsync(session, Schema, cancellationToken).ConfigureAwait(false) is null
+                || await RecordedWithOtherScopeAsync(cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -1103,12 +1135,13 @@ public sealed class MigrationEngine
 
     private async Task CaptureSnapshotCoreAsync(CancellationToken cancellationToken)
     {
-        var dump = await provider.Schema.CaptureAsync(session, Schema, cancellationToken).ConfigureAwait(false);
+        var dump = await CaptureScopedAsync(cancellationToken).ConfigureAwait(false);
         var applied = await provider.StateStore.GetAppliedChangesAsync(session, Schema, cancellationToken).ConfigureAwait(false);
         var snapshot = new SchemaSnapshot(ContentHasher.Hash(dump), dump, DateTimeOffset.UtcNow, applied.Count == 0 ? null : applied[^1].ChainId);
         await provider.StateStore.InsertSchemaSnapshotAsync(session, Schema, snapshot, cancellationToken).ConfigureAwait(false);
         await provider.StateStore.SetMetaAsync(session, Schema, SchemaFormatMetaKey, provider.Schema.FormatVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
-        log.Detail($"schema fingerprint {Short(snapshot.Fingerprint)}");
+        await provider.StateStore.SetMetaAsync(session, Schema, SchemaScopeMetaKey, environment.Scope.Identity, cancellationToken).ConfigureAwait(false);
+        log.Detail($"schema fingerprint {Short(snapshot.Fingerprint)}{(environment.Scope.IsEverything ? string.Empty : " (scope: " + environment.Scope + ")")}");
     }
 
     private async Task<IReadOnlyList<ResourceAction>> ProvisionCoreAsync(bool dryRun, bool allowDestructive, CancellationToken cancellationToken)

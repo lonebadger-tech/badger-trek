@@ -367,4 +367,15 @@ public sealed class LineEndingTests
         Assert.Equal(lf.Select(b => (b.Text, b.CopyData, b.StartLine)), crlf.Select(b => (b.Text, b.CopyData, b.StartLine)));
         Assert.DoesNotContain(crlf, b => b.Text.Contains('\r', StringComparison.Ordinal) || (b.CopyData ?? string.Empty).Contains('\r', StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("table public.customer", "public.customer")]
+    [InlineData("table column public.customer.email", "public.customer.email")]
+    [InlineData("materialized view billing.totals", "billing.totals")]
+    [InlineData("schema billing", "billing")]
+    [InlineData("function billing.total(integer, text)", "billing.total(integer, text)")]
+    [InlineData("trigger audit on billing.invoice", "billing.invoice")]
+    [InlineData("table billing.\"Invoice\"", "billing.Invoice")]
+    public void Scope_names_of_grants_and_comments_are_the_objects_name(string typed, string expected) =>
+        Assert.Equal(expected, PostgreSqlSchemaInspector.IdentityName(typed));
 }

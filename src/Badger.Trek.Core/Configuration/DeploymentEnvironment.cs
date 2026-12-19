@@ -231,6 +231,9 @@ public sealed record DeploymentEnvironment
     /// <summary>Schema (or equivalent namespace) that holds the trek state tables.</summary>
     public string StateSchema { get; init; } = "trek";
 
+    /// <summary>The part of the database this project owns; the fingerprint and generated changes leave the rest out.</summary>
+    public SchemaScope Scope { get; init; } = SchemaScope.Everything;
+
     public int? CommandTimeoutSeconds { get; init; }
 
     public int LockTimeoutSeconds { get; init; } = 300;

@@ -192,7 +192,7 @@ public sealed partial class MySqlSchemaInspector : ISchemaInspector
                 "index" or "foreign key" or "check" or "trigger" => $"{f[0]} {Field(1)}.{Field(2)}",
                 _ => $"{f[0]} {Field(1)}",
             };
-            return new SchemaEntry(key, string.Join('\n', lines));
+            return new SchemaEntry(key, string.Join('\n', lines)) { Name = key[(f[0].Length + 1)..] };
         }
     }
 

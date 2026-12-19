@@ -12,8 +12,8 @@ public sealed class EngineTests : IDisposable
 
     public void Dispose() => project.Dispose();
 
-    private MigrationEngine Engine(OrderingPolicy ordering = OrderingPolicy.Dependency, IReadOnlyDictionary<string, string>? vars = null, FakeProvider? p = null) =>
-        new(project.Load(), p ?? provider, new DeploymentEnvironment { Name = "test", Ordering = ordering }, new FakeSession(db), new Actor("tester", "host", "1.0"), variableOverrides: vars);
+    private MigrationEngine Engine(OrderingPolicy ordering = OrderingPolicy.Dependency, IReadOnlyDictionary<string, string>? vars = null, FakeProvider? p = null, SchemaScope? scope = null) =>
+        new(project.Load(), p ?? provider, new DeploymentEnvironment { Name = "test", Ordering = ordering, Scope = scope ?? SchemaScope.Everything }, new FakeSession(db), new Actor("tester", "host", "1.0"), variableOverrides: vars);
 
     [Fact]
     public async Task Deploys_pending_changes_in_plan_order_and_is_certified()
@@ -459,5 +459,103 @@ public sealed class EngineTests : IDisposable
         Assert.Equal("2", db.Meta[MigrationEngine.SchemaFormatMetaKey]);
         db.Objects.Add("REAL_DRIFT");
         Assert.False((await Engine(p: upgraded).VerifyAsync()).Ok);
+    }
+
+    [Fact]
+    public async Task Scope_leaves_other_projects_objects_out_of_the_fingerprint()
+    {
+        var scope = new SchemaScope(["APP_*"], ["APP_TMP*"]);
+        project.Change("a", "CREATE APP_A", "DROP APP_A");
+        db.Objects.Add("OTHER_BEFORE");
+        await Engine(scope: scope).DeployAsync(new DeployOptions());
+        Assert.Equal("APP_A", await Engine(scope: scope).CaptureSchemaAsync());
+
+        db.Objects.Add("OTHER_AFTER");
+        db.Objects.Add("APP_TMP_1");
+        Assert.True((await Engine(scope: scope).VerifyAsync()).Ok);
+        Assert.False((await Engine(scope: scope).VerifyAsync()).Drifted);
+
+        db.Objects.Add("APP_HOTFIX");
+        var result = await Engine(scope: scope).VerifyAsync();
+        Assert.True(result.Drifted);
+        Assert.False(result.Ok);
+    }
+
+    [Fact]
+    public async Task A_changed_scope_is_a_warning_until_the_next_deploy_records_the_fingerprint_again()
+    {
+        project.Change("a", "CREATE APP_A", "DROP APP_A");
+        db.Objects.Add("OTHER");
+        await Engine().DeployAsync(new DeployOptions());
+        db.Objects.Add("OTHER_2");
+        Assert.False((await Engine().VerifyAsync()).Ok);
+
+        var scope = new SchemaScope(["app_*"], []);
+        var result = await Engine(scope: scope).VerifyAsync();
+        Assert.True(result.Drifted);
+        Assert.True(result.Ok);
+        Assert.True(await Engine(scope: scope).RecordedWithOtherScopeAsync());
+
+        // Nothing is pending, but the deploy records the fingerprint under the new scope.
+        Assert.Empty((await Engine(scope: scope).DeployAsync(new DeployOptions())).Deployed);
+        Assert.Equal(scope.Identity, db.Meta[MigrationEngine.SchemaScopeMetaKey]);
+        Assert.False((await Engine(scope: scope).VerifyAsync()).Drifted);
+        db.Objects.Add("APP_HOTFIX");
+        Assert.False((await Engine(scope: scope).VerifyAsync()).Ok);
+    }
+
+    [Fact]
+    public async Task A_scope_that_matches_nothing_is_reported()
+    {
+        project.Change("a", "CREATE APP_A", "DROP APP_A");
+        var log = new RecordingLog();
+        var engine = new MigrationEngine(project.Load(), provider, new DeploymentEnvironment { Name = "test", Scope = new SchemaScope(["typo_*"], []) }, new FakeSession(db), new Actor("tester", "host", "1.0"), log);
+        await engine.DeployAsync(new DeployOptions());
+        Assert.Contains(log.Warnings, w => w.Contains("nothing in the database is in this environment's scope", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("billing", "billing", true)]
+    [InlineData("billing", "billing.Invoice", true)]
+    [InlineData("billing", "billing.Invoice.Total", true)]
+    [InlineData("billing", "billing2.Invoice", false)]
+    [InlineData("BILLING.*", "billing.Invoice", true)]
+    [InlineData("billing.*", "billing", false)]
+    [InlineData("dbo.Customer", "dbo.Customer.Email", true)]
+    [InlineData("dbo.Customer", "dbo.CustomerNote", false)]
+    [InlineData("dbo.Billing_*", "dbo.Billing_Invoice.IX_1", true)]
+    [InlineData("dbo.Billing_?", "dbo.Billing_AB", false)]
+    [InlineData("*.audit_*", "sales.audit_log", true)]
+    public void Scope_patterns_match_a_name_and_everything_under_it(string pattern, string name, bool expected)
+    {
+        Assert.Equal(expected, new SchemaScope([pattern], []).Contains(name));
+        Assert.Equal(!expected, new SchemaScope([], [pattern]).Contains(name));
+    }
+
+    [Fact]
+    public void Scope_identity_does_not_depend_on_order_or_case()
+    {
+        Assert.Equal(new SchemaScope(["b", "A"], ["x"]).Identity, new SchemaScope(["a", "B"], ["X"]).Identity);
+        Assert.Equal(string.Empty, new SchemaScope(null, [" "]).Identity);
+        Assert.True(SchemaScope.Everything.Contains("anything"));
+    }
+
+    private sealed class RecordingLog : IMigrationLog
+    {
+        public List<string> Warnings { get; } = [];
+
+        public void Info(string message)
+        {
+        }
+
+        public void Success(string message)
+        {
+        }
+
+        public void Warn(string message) => Warnings.Add(message);
+
+        public void Detail(string message)
+        {
+        }
     }
 }

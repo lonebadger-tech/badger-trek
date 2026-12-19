@@ -201,6 +201,16 @@ def releases():
     body = f"""
 <section class="release" id="v{VERSION}">
   <h2>Version {VERSION} <span class="date">{RELEASE_DATE}</span></h2>
+  <h3>Several projects in one database</h3>
+  <ul>
+    <li><code>scope:</code> in <code>trek.yaml</code> limits a project to the part of a database it owns: <code>include</code> and <code>exclude</code> lists of name patterns such as <code>billing</code>, <code>dbo.Billing_*</code> or <code>app.Order*</code>. <code>trek verify</code>, <code>trek diff-schema</code> and generated changes then see only those objects, so another project's deploy to the same database is no longer reported as drift. See <a href="{BASE}/docs/drift/#scope">Schema drift</a></li>
+    <li>It works on every database and is not tied to schemas: projects can own a schema each, a table prefix, or separate tables in a schema they share</li>
+    <li>After the scope changes, the next deploy records the fingerprint again, even with nothing to deploy</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.8.2">
+  <h2>Version 0.8.2 <span class="date">December 2026</span></h2>
   <h3>Repeatables after a revert</h3>
   <ul>
     <li>The first deploy after <code>trek revert</code> of a change runs every repeatable again. Before, a view, procedure or function that a revert script dropped stayed missing, because its repeatable had not changed</li>

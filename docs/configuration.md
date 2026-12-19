@@ -56,9 +56,22 @@ Secrets never belong in the file: any string may use `${env:NAME}` or `${file:pa
 | `allowRevert` | `false` refuses revert and rebase (fix forward) |
 | `ordering` | `dependency` (shared dev databases) or `strict` (exact plan order; certified history) |
 | `stateSchema` | Schema for the journal tables (default `trek`) |
+| `scope` | The part of the database this project owns (see *Several projects in one database*) |
 | `commandTimeoutSeconds`, `lockTimeoutSeconds` | Per-command timeout; how long to wait for another deployer |
 | `variables` | Environment-specific variables (override shared ones) |
 | `alwaysEncrypted` | SQL Server Always Encrypted keys (see below) |
+
+**Several projects in one database.** Give each project its own `stateSchema` and a `scope`, so each one's schema fingerprint covers only its own objects and another project's deploy is not reported as drift:
+
+```yaml
+scope:                              # top level: every environment; an environment's own scope: merges over it
+  include: [billing, dbo.Billing_*] # nothing listed = everything
+  exclude: [billing.Import_*]
+environments:
+  dev: { stateSchema: trek_billing, ... }
+```
+
+Patterns match object names as `trek diff-schema` prints them, without the kind (`billing.Invoice`, `billing.Invoice.Total` for a column; MySQL, MariaDB and Oracle names have no schema; SQLite names start with `main.`), ignoring case; `*` is any run of characters and `?` is one. A pattern also covers everything under the name it matches: `billing` is the schema and all its objects, `app.Order` the table with its columns, indexes and constraints, `app.Order*` every object in `app` whose name starts with Order. Projects that share a schema list their own tables, views and procedures. Objects that belong to no schema (partition functions, PostgreSQL extensions and casts) are matched by their bare name, so an `include` list leaves them out unless it names them. `trek verify`, `trek diff-schema` and `trek add --from-diff` see only what is in scope; deploy and revert run your scripts as written. After changing `scope`, run `trek deploy` once: it records the fingerprint again, and until then `verify` warns instead of reporting drift.
 
 **Database ownership.** The first deploy records the environment name in the database. Running as another environment (for example `prod` settings pointed at the test server by mistake) is refused. If a database was copied on purpose (prod restored into test), pass `--claim-environment` once.
 

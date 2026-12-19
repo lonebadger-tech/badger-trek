@@ -17,7 +17,7 @@ public sealed partial class OracleScripter : ISchemaScripter
     public async Task<SchemaScript> ScriptAsync(IDatabaseSession from, IDatabaseSession to, SchemaScriptOptions options, CancellationToken cancellationToken)
     {
         var patterns = options.Exclude.Select(p => new Regex("^" + Regex.Escape(p).Replace(@"\*", ".*", StringComparison.Ordinal).Replace(@"\?", ".", StringComparison.Ordinal) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToList();
-        bool Excluded(string name) => patterns.Any(p => p.IsMatch(name) || p.IsMatch(name[(name.IndexOf('.') + 1)..]));
+        bool Excluded(string name) => patterns.Any(p => p.IsMatch(name) || p.IsMatch(name[(name.IndexOf('.') + 1)..])) || options.OutOfScope(name[(name.IndexOf('.') + 1)..]);
 
         var source = await OracleModel.ReadAsync(from, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);
         var target = await OracleModel.ReadAsync(to, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);

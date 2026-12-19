@@ -16,7 +16,7 @@ public sealed partial class MySqlScripter : ISchemaScripter
     public async Task<SchemaScript> ScriptAsync(IDatabaseSession from, IDatabaseSession to, SchemaScriptOptions options, CancellationToken cancellationToken)
     {
         var patterns = options.Exclude.Select(p => new Regex("^" + Regex.Escape(p).Replace(@"\*", ".*", StringComparison.Ordinal).Replace(@"\?", ".", StringComparison.Ordinal) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToList();
-        bool Excluded(string name) => patterns.Any(p => p.IsMatch(name));
+        bool Excluded(string name) => patterns.Any(p => p.IsMatch(name)) || options.OutOfScope(name[(name.IndexOf('.', StringComparison.Ordinal) + 1)..]);
 
         var source = await MySqlModel.ReadAsync(from, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);
         var target = await MySqlModel.ReadAsync(to, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);

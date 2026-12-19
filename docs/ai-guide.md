@@ -21,6 +21,11 @@ Read `trek.yaml` first to learn the provider: `provider: sqlserver` means T-SQL,
 PostgreSQL, `provider: mysql` means MySQL, `provider: mariadb` means MariaDB, `provider: oracle` means Oracle (SQL and PL/SQL),
 `provider: sqlite` means SQLite. Never put connection strings, passwords or secrets in scripts.
 
+A `scope:` block in `trek.yaml` means the database is shared with other projects and this project owns only the
+objects its `include` / `exclude` patterns cover (`billing`, `app.Order*`). Create and change only objects inside the
+scope, and when a new object's name is not covered, add a pattern for it. Don't treat objects outside the scope as
+drift, and never drop them.
+
 Badger Trek was called Badger SQL Migrate (command `bsm`, NuGet `Badger.SqlMigrate`) up to 0.3.0. A folder with
 `bsm.yaml` and `bsm.plan` is an old project: don't run `trek init` over it. Tell the person it needs upgrading
 (https://lonebadger.tech/badger-trek/docs/upgrading/): the files are renamed, and each database's journal is moved

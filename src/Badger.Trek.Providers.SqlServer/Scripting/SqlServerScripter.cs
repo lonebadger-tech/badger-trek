@@ -43,7 +43,7 @@ public sealed partial class SqlServerScripter : ISchemaScripter
     private static Func<ObjectName, bool> Excluder(SchemaScriptOptions options)
     {
         var patterns = options.Exclude.Select(p => new Regex("^" + Regex.Escape(p).Replace(@"\*", ".*", StringComparison.Ordinal).Replace(@"\?", ".", StringComparison.Ordinal) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToList();
-        return name => patterns.Any(p => p.IsMatch($"{name.Schema}.{name.Name}"));
+        return name => patterns.Any(p => p.IsMatch($"{name.Schema}.{name.Name}")) || options.OutOfScope($"{name.Schema}.{name.Name}");
     }
 
     [GeneratedRegex(@"\bCREATE\s+(?:OR\s+ALTER\s+)?(?:VIEW|PROC|PROCEDURE|FUNCTION|TRIGGER)\s+(?<name>(?:(?:\[(?:[^\]]|\]\])+\]|[\w@#$]+)\s*\.\s*)?(?:\[(?:[^\]]|\]\])+\]|[\w@#$]+))", RegexOptions.IgnoreCase)]

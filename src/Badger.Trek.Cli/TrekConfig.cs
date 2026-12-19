@@ -53,7 +53,7 @@ public sealed class TrekConfig
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    private static readonly HashSet<string> RootKeys = new(StringComparer.OrdinalIgnoreCase) { "provider", "defaultEnvironment", "variables", "environments", "preprocessor" };
+    private static readonly HashSet<string> RootKeys = new(StringComparer.OrdinalIgnoreCase) { "provider", "defaultEnvironment", "variables", "environments", "preprocessor", "scope" };
 
     private TrekConfig(string provider, string? defaultEnvironment, Dictionary<string, string> variables, Dictionary<string, JsonObject> environments, PreprocessorOptions preprocessor, JsonObject? providerSettings)
     {
@@ -69,6 +69,9 @@ public sealed class TrekConfig
 
     /// <summary>The provider's project-level block (e.g. 'sqlite:'), when it takes one and the file has it.</summary>
     public JsonObject? ProviderSettings { get; }
+
+    /// <summary>The top-level 'scope:' block: the default scope of every environment (an environment's own 'scope' merges over it).</summary>
+    public JsonObject? Scope { get; private init; }
 
     /// <summary>The project's provider, with its project-level settings.</summary>
     public IDatabaseProvider CreateProvider() => Commands.Providers.Resolve(Provider, ProviderSettings);
@@ -161,7 +164,8 @@ public sealed class TrekConfig
             }
         }
 
-        return new TrekConfig(provider, root["defaultEnvironment"]?.ToString(), variables, environments, preprocessor, providerSettings);
+        var scope = root["scope"] is null ? null : root["scope"] as JsonObject ?? throw new MigrationException($"{FileName}: 'scope' must be a mapping with 'include' and/or 'exclude' lists.");
+        return new TrekConfig(provider, root["defaultEnvironment"]?.ToString(), variables, environments, preprocessor, providerSettings) { Scope = scope };
     }
 
     /// <summary>Picks --env, then TREK_ENV, then defaultEnvironment, then the only deployable environment.</summary>
@@ -209,6 +213,11 @@ public sealed class TrekConfig
         }
 
         var merged = new JsonObject();
+        if (Scope is not null)
+        {
+            merged["scope"] = Scope.DeepClone();
+        }
+
         foreach (var block in chain.AsEnumerable().Reverse().Select(n => Environments[n]))
         {
             DeepMerge(merged, block);
@@ -285,6 +294,7 @@ public sealed class TrekConfig
             Protected = dto.Protected ?? false,
             AllowRevert = dto.AllowRevert ?? true,
             StateSchema = dto.StateSchema ?? "trek",
+            Scope = dto.Scope is null ? SchemaScope.Everything : new SchemaScope(dto.Scope.Include, dto.Scope.Exclude),
             CommandTimeoutSeconds = dto.CommandTimeoutSeconds,
             LockTimeoutSeconds = dto.LockTimeoutSeconds ?? 300,
             Variables = variables,
@@ -408,6 +418,13 @@ public sealed class TrekConfig
         _ => node.ToJsonString(),
     };
 
+    private sealed class ScopeDto
+    {
+        public List<string>? Include { get; set; }
+
+        public List<string>? Exclude { get; set; }
+    }
+
     private sealed class EnvironmentDto
     {
         public string? Description { get; set; }
@@ -441,6 +458,8 @@ public sealed class TrekConfig
         public bool? AllowRevert { get; set; }
 
         public string? StateSchema { get; set; }
+
+        public ScopeDto? Scope { get; set; }
 
         public int? CommandTimeoutSeconds { get; set; }
 

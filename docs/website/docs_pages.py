@@ -786,6 +786,7 @@ environments:
 <tr><td><code>allowRevert</code></td><td><code>true</code></td><td><code>false</code> refuses revert and rebase</td></tr>
 <tr><td><code>ordering</code></td><td><code>dependency</code></td><td><code>dependency</code> or <code>strict</code> ({link("docs/teamwork/", "Teams")})</td></tr>
 <tr><td><code>stateSchema</code></td><td><code>trek</code></td><td>Schema (or, on MySQL, MariaDB, Oracle and SQLite, table prefix) for the {link("docs/journal/", "journal tables")}</td></tr>
+<tr><td><code>scope</code></td><td>everything</td><td>The part of the database this project owns, for a database several projects share ({link("docs/drift/#scope", "Scope")}). Also allowed at the top of <code>trek.yaml</code>, for every environment</td></tr>
 <tr><td><code>commandTimeoutSeconds</code></td><td>driver default (30)</td><td>Per-batch timeout</td></tr>
 <tr><td><code>lockTimeoutSeconds</code></td><td><code>300</code></td><td>Wait for another deployer</td></tr>
 <tr><td><code>variables</code></td><td></td><td>Environment-specific {link("docs/variables/", "variables")}</td></tr>
@@ -1321,6 +1322,26 @@ def drift():
 {sh('''trek diff-schema -e test --against prod
 trek diff-schema -e test --against prod --exit-code --json   # exit 3 when they differ''')}
 <p>Compares two live databases: <code>-</code> is only in the first, <code>+</code> only in the second. Add <code>--script file.sql</code> to get SQL for that database that turns the first into the second (see {link("docs/generating/", "Generating changes")}). Each environment uses its own connection, sign-in and fingerprint settings, so if only one of them sets <code>schemaFingerprint.partitionBoundaries: ignore</code>, partition functions and schemes show as changed.</p>
+
+<h2 id="scope">Several projects in one database</h2>
+<p>When several projects deploy to one database, each with its own <code>trek.yaml</code>, every project's fingerprint would cover the others' objects, and each deploy would look like drift to the rest. Give each project its own <code>stateSchema</code> and a <code>scope</code>:</p>
+{code('''provider: sqlserver
+scope:                                # every environment; an environment's own scope: merges over it
+  include: [billing, dbo.Billing_*]   # nothing listed = everything
+  exclude: [billing.Import_*]
+environments:
+  prod:
+    stateSchema: trek_billing''', "trek.yaml")}
+<p>Patterns match object names as <code>trek diff-schema</code> prints them, without the kind: <code>billing.Invoice</code> for a table, <code>billing.Invoice.Total</code> for a column (MySQL, MariaDB and Oracle names have no schema; SQLite names start with <code>main.</code>). Case is ignored; <code>*</code> is any run of characters and <code>?</code> is one. A pattern also covers everything under the name it matches:</p>
+<table>
+<tr><th>Pattern</th><th>Covers</th></tr>
+<tr><td><code>billing</code></td><td>Schema <code>billing</code> and every object in it</td></tr>
+<tr><td><code>app.Order</code></td><td>Table <code>app.Order</code> with its columns, indexes and constraints</td></tr>
+<tr><td><code>app.Order*</code></td><td>Every object in <code>app</code> whose name starts with Order, for projects that share a schema</td></tr>
+<tr><td><code>billing_*</code></td><td>Tables with that prefix on MySQL, MariaDB and Oracle (SQLite: <code>main.billing_*</code>)</td></tr>
+</table>
+<p><code>trek verify</code>, <code>trek diff-schema</code> and {link("docs/generating/", "generated changes")} then see only what is in scope. Deploy and revert run your scripts as written; scope does not stop a script from touching other objects. Objects that belong to no schema (partition functions and schemes, PostgreSQL extensions, casts and publications) are matched by their bare name, so an <code>include</code> list leaves them out unless it names them, and generated changes still script them.</p>
+<p>After you add or change <code>scope</code>, run <code>trek deploy</code> once in each environment: it records the fingerprint under the new scope even when nothing is pending. Until then <code>trek verify</code> warns that drift cannot be checked instead of reporting it. trek also warns when nothing in the database matches the scope, which usually means a mistyped pattern.</p>
 
 <h2>What is compared</h2>
 <p>Every database's fingerprint covers its tables, columns, keys, indexes, constraints, views, routines, triggers and sequences, read from its own catalog, and leaves out what differs between servers for the same schema (generated names, the database's own name). Each database's page lists exactly what it covers: {link("docs/postgresql/", "PostgreSQL")}, {link("docs/mysql/#journal", "MySQL")}, {link("docs/mariadb/", "MariaDB")}, {link("docs/oracle/#journal", "Oracle")}, {link("docs/sqlite/", "SQLite")}.</p>
