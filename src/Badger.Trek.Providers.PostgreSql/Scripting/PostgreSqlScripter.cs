@@ -14,6 +14,66 @@ namespace Badger.Trek.Providers.PostgreSql.Scripting;
 /// </summary>
 public sealed partial class PostgreSqlScripter : ISchemaScripter
 {
+    private static readonly string[] DatabaseWideKinds = ["schema", "extension", "cast", "event trigger", "foreign data wrapper", "server", "user mapping"];
+
+    /// <summary>
+    /// Takes schemas and objects that belong to no schema (extensions, casts, event triggers, foreign data wrappers,
+    /// servers, user mappings, publications, default privileges) out of a model when the environment's scope does not
+    /// name them, with their comments and grants. Objects in a schema were left out when the model was read.
+    /// </summary>
+    private static void Prune(PostgreSqlModel model, Badger.Trek.Core.Configuration.SchemaScope scope)
+    {
+        if (scope.IsEverything)
+        {
+            return;
+        }
+
+        static string Bare(string text) => text.Replace("\"", string.Empty, StringComparison.Ordinal);
+        static string Name(PgObject o)
+        {
+            // Keys are "<kind words> <identifier>"; a user mapping is "user mapping for <role> on server <server>".
+            var server = o.Key.LastIndexOf(" on server ", StringComparison.Ordinal);
+            if (o.Kind == "user mapping" && server >= 0)
+            {
+                return Bare(o.Key[(server + 11)..]);
+            }
+
+            var prefix = o.Kind == "foreign data wrapper" ? "foreign-data wrapper " : o.Kind + " ";
+            return Bare(o.Key.StartsWith(prefix, StringComparison.Ordinal) ? o.Key[prefix.Length..] : o.Key);
+        }
+
+        var removed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var o in model.Objects.Values.Where(o => DatabaseWideKinds.Contains(o.Kind) && !scope.Contains(Name(o))).ToList())
+        {
+            model.Objects.Remove(o.Key);
+            removed.Add(o.Key);
+        }
+
+        foreach (var p in model.Publications.Values.Where(p => !scope.Contains(Bare(p.Name))).ToList())
+        {
+            model.Publications.Remove(p.Key);
+            removed.Add(p.Key);
+        }
+
+        // "FOR ROLE r[ IN SCHEMA s]|...": named by the schema, or by the role when they are for every schema.
+        model.DefaultPrivileges.RemoveWhere(d =>
+        {
+            var head = d.Split('|')[0];
+            var schema = head.IndexOf(" IN SCHEMA ", StringComparison.Ordinal);
+            return !scope.Contains(Bare(schema >= 0 ? head[(schema + 11)..] : head["FOR ROLE ".Length..]));
+        });
+
+        foreach (var key in model.Comments.Where(c => removed.Contains(c.Value.Owner)).Select(c => c.Key).ToList())
+        {
+            model.Comments.Remove(key);
+        }
+
+        foreach (var key in model.Grants.Where(g => removed.Contains(g.Value)).Select(g => g.Key).ToList())
+        {
+            model.Grants.Remove(key);
+        }
+    }
+
     public async Task<SchemaScript> ScriptAsync(IDatabaseSession from, IDatabaseSession to, SchemaScriptOptions options, CancellationToken cancellationToken)
     {
         var patterns = options.Exclude.Select(p => new Regex("^" + Regex.Escape(p).Replace(@"\*", ".*", StringComparison.Ordinal).Replace(@"\?", ".", StringComparison.Ordinal) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToList();
@@ -21,6 +81,8 @@ public sealed partial class PostgreSqlScripter : ISchemaScripter
 
         var source = await PostgreSqlModel.ReadAsync(from, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);
         var target = await PostgreSqlModel.ReadAsync(to, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);
+        Prune(source, options.Scope);
+        Prune(target, options.Scope);
         var owned = OwnedRoutines(options.RepeatableScripts);
 
         var deploy = new Generator(source, target, owned).Run();

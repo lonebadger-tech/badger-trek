@@ -172,6 +172,46 @@ public sealed class ScripterTests(SqlServerFixture fixture)
         Assert.Contains(script.Warnings, w => w.Contains("dbo.v is defined by a repeatable script", StringComparison.Ordinal));
     }
 
+    [SkippableFact]
+    public async Task Another_projects_schemas_and_objects_outside_the_scope_are_not_scripted()
+    {
+        Skip.If(fixture.MasterConnectionString is null, fixture.UnavailableReason);
+        await using var a = await DatabaseAsync();
+        await using var b = await DatabaseAsync();
+        const string Mine = "CREATE SCHEMA billing;\nGO\nCREATE SCHEMA app;\nGO\nCREATE TABLE billing.Invoice (Id int NOT NULL);\nCREATE TABLE app.BillingRun (Id int NOT NULL);";
+        await RunAsync(a, Mine);
+        await RunAsync(b, Mine + """
+
+            ALTER TABLE billing.Invoice ADD Total money NULL;
+            GO
+            CREATE SCHEMA sales;
+            GO
+            CREATE SCHEMA trek_sales;
+            GO
+            CREATE TABLE sales.[Order] (Id int NOT NULL);
+            CREATE TABLE app.SalesTarget (Id int NOT NULL);
+            CREATE TABLE trek_sales.changes (Id int NOT NULL);
+            CREATE SEQUENCE sales.OrderNo AS int START WITH 1;
+            CREATE TYPE sales.Amount FROM decimal(9,2);
+            CREATE TYPE sales.Ids AS TABLE (Id int NOT NULL);
+            CREATE SYNONYM sales.Inv FOR billing.Invoice;
+            CREATE PARTITION FUNCTION pfSales (int) AS RANGE RIGHT FOR VALUES (100);
+            CREATE PARTITION SCHEME psSales AS PARTITION pfSales ALL TO ([PRIMARY]);
+            GO
+            CREATE PROCEDURE sales.GetOrders AS SELECT Id FROM sales.[Order];
+            """);
+
+        var script = await provider.Scripter.ScriptAsync(await SessionAsync(a), await SessionAsync(b), new SchemaScriptOptions
+        {
+            StateSchema = "trek",
+            Scope = new SchemaScope(["billing", "app.Billing*"], []),
+        }, CancellationToken.None);
+
+        Assert.Equal(["+ column billing.Invoice.Total money"], script.Summary);
+        Assert.DoesNotContain("sales", script.Deploy, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("sales", script.Revert, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void Repeatable_scripts_own_the_modules_they_create()
     {
