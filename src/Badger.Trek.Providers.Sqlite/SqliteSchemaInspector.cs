@@ -51,7 +51,7 @@ public sealed class SqliteSchemaInspector : ISchemaInspector
                 "constraint" => $"constraint {Field(1)} {string.Join('|', f.Skip(2))}",
                 _ => $"{f[0]} {Field(1)}",
             };
-            return new SchemaEntry(key, text);
+            return new SchemaEntry(key, text) { Name = f[0] == "constraint" ? Field(1) : key[(f[0].Length + 1)..] };
         }
     }
 }

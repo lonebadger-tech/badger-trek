@@ -23,6 +23,7 @@ Providers: **SQL Server / Azure SQL**, **PostgreSQL** (`trek init --provider pos
 | Rollback depends on the scripts in your current checkout | Deploy, revert and verify scripts are **stored in the database** at deploy time; revert works from any branch or machine |
 | Weak checksums (CRC32) or none (DbUp) | SHA-256 per change plus a **Merkle chain** over the plan: equal head hash = identical history |
 | "Did someone hotfix prod?" | Schema fingerprint after every run; `trek verify` reports drift |
+| "Five apps share this database" | `scope:` limits a project to its own schemas, tables or name patterns, so the others' deploys are not drift |
 | Two pipelines deploying at once | Exclusive deploy lock (`sp_getapplock`) for the whole run |
 | sqlcmd/Perl/JVM installs | One .NET tool, no shelling out |
 

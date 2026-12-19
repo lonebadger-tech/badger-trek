@@ -238,7 +238,7 @@ public sealed partial class OracleSchemaInspector : ISchemaInspector
                 "comment" => $"comment {Field(1)}{(Field(2).Length > 0 ? "." + Field(2) : string.Empty)}",
                 _ => $"{f[0]} {Field(1)}",
             };
-            return new SchemaEntry(key, string.Join('\n', lines));
+            return new SchemaEntry(key, string.Join('\n', lines)) { Name = key[(f[0].Length + 1)..] };
         }
     }
 

@@ -253,4 +253,38 @@ public sealed class TrekConfigTests : IDisposable
 
         Assert.Contains("Run 'trek init'", ex.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Scope_at_the_top_level_applies_to_every_environment_and_an_environment_can_change_it()
+    {
+        var config = Load("""
+            provider: sqlserver
+            scope:
+              include: [billing, dbo.Billing_*]
+            environments:
+              dev: { host: dev, database: App }
+              test:
+                host: test
+                database: App
+                scope: { exclude: [billing.Import_*] }
+              all:
+                host: all
+                database: App
+                scope: { include: [] }
+            """);
+
+        var dev = config.ResolveEnvironment("dev", null).Scope;
+        Assert.Equal(["billing", "dbo.Billing_*"], dev.Include);
+        Assert.True(dev.Contains("billing.Invoice.Total"));
+        Assert.False(dev.Contains("sales.Order"));
+
+        var test = config.ResolveEnvironment("test", null).Scope;
+        Assert.Equal(["billing", "dbo.Billing_*"], test.Include);
+        Assert.False(test.Contains("billing.Import_Staging"));
+
+        Assert.True(config.ResolveEnvironment("all", null).Scope.IsEverything);
+        Assert.True(Load("provider: sqlserver\nenvironments:\n  dev: { host: dev, database: App }\n").ResolveEnvironment("dev", null).Scope.IsEverything);
+        Assert.Throws<MigrationException>(() => Load("provider: sqlserver\nscope: billing\nenvironments:\n  dev: { host: dev }\n"));
+        Assert.Throws<MigrationException>(() => Load("provider: sqlserver\nenvironments:\n  dev: { host: dev, scope: { schemas: [a] } }\n").ResolveEnvironment("dev", null));
+    }
 }

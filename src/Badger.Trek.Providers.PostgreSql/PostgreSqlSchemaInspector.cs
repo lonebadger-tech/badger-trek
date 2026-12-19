@@ -311,6 +311,41 @@ public sealed class PostgreSqlSchemaInspector : ISchemaInspector
         }
     }
 
+    /// <summary>
+    /// The object name in pg_identify_object's "type identity" text, for scope patterns: "table column public.t.c"
+    /// gives public.t.c, "schema billing" gives billing, "trigger tg on public.t" gives public.t.
+    /// </summary>
+    public static string IdentityName(string typed)
+    {
+        var on = typed.IndexOf(" on ", StringComparison.Ordinal);
+        if (on >= 0 && !typed.Contains('(', StringComparison.Ordinal))
+        {
+            return typed[(on + 4)..].Replace("\"", string.Empty, StringComparison.Ordinal);
+        }
+
+        var start = 0;
+        var last = 0;
+        while (start < typed.Length)
+        {
+            var end = typed.IndexOf(' ', start);
+            var token = end < 0 ? typed[start..] : typed[start..end];
+            if (token.AsSpan().IndexOfAny('.', '(', '"') >= 0)
+            {
+                return typed[start..].Replace("\"", string.Empty, StringComparison.Ordinal);
+            }
+
+            last = start;
+            if (end < 0)
+            {
+                break;
+            }
+
+            start = end + 1;
+        }
+
+        return typed[last..];
+    }
+
     /// <summary>Entries keyed by kind and object, e.g. "column public.customer.email", "function public.total(integer)".</summary>
     public IReadOnlyList<SchemaEntry> Parse(string dump)
     {
@@ -348,7 +383,13 @@ public sealed class PostgreSqlSchemaInspector : ISchemaInspector
                 "default privileges" => $"default privileges {Field(1)} {Field(2)} {Field(3)}",
                 _ => $"{f[0]} {Field(1)}",
             };
-            return new SchemaEntry(key, text);
+            var name = f[0] switch
+            {
+                "grant" or "comment" => IdentityName(Field(1)),
+                "default privileges" => Field(2).Length > 0 ? Field(2) : Field(1),
+                _ => key[(f[0].Length + 1)..],
+            };
+            return new SchemaEntry(key, text) { Name = name };
         }
     }
 }

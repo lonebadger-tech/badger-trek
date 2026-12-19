@@ -86,7 +86,20 @@ public interface ISchemaInspector
 
 /// <param name="Key">Identity of the object, unique within a dump.</param>
 /// <param name="Text">Its full canonical definition (may span lines).</param>
-public sealed record SchemaEntry(string Key, string Text);
+public sealed record SchemaEntry(string Key, string Text)
+{
+    private readonly string? name;
+
+    /// <summary>
+    /// The object's name without its kind, e.g. "dbo.Customer.Email" for "column dbo.Customer.Email": what an
+    /// environment's <c>scope</c> patterns are matched against. Default: the key after its first space.
+    /// </summary>
+    public string Name
+    {
+        get => name ?? (Key.IndexOf(' ', StringComparison.Ordinal) is var i and >= 0 ? Key[(i + 1)..] : Key);
+        init => name = value;
+    }
+}
 
 /// <summary>What to leave out when scripting differences, and which objects repeatables own.</summary>
 public sealed record SchemaScriptOptions
@@ -95,6 +108,12 @@ public sealed record SchemaScriptOptions
 
     /// <summary>"schema.name" globs (* and ?) of objects to ignore, e.g. other tools' journal tables.</summary>
     public IReadOnlyList<string> Exclude { get; init; } = [];
+
+    /// <summary>The environment's scope: objects outside it are ignored like <see cref="Exclude"/>.</summary>
+    public Configuration.SchemaScope Scope { get; init; } = Configuration.SchemaScope.Everything;
+
+    /// <summary>Whether the scope leaves out an object, given as "schema.name" or, where the database has no schemas, "name".</summary>
+    public bool OutOfScope(string name) => !Scope.Contains(name);
 
     /// <summary>The project's repeatable scripts: objects they define are maintained there, not in generated changes.</summary>
     public IReadOnlyList<string> RepeatableScripts { get; init; } = [];

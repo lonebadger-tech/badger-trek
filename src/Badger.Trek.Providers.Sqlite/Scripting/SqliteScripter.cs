@@ -21,7 +21,7 @@ public sealed partial class SqliteScripter(SqliteOptions sqlite) : ISchemaScript
     public async Task<SchemaScript> ScriptAsync(IDatabaseSession from, IDatabaseSession to, SchemaScriptOptions options, CancellationToken cancellationToken)
     {
         var patterns = options.Exclude.Select(p => new Regex("^" + Regex.Escape(p).Replace(@"\*", ".*", StringComparison.Ordinal).Replace(@"\?", ".", StringComparison.Ordinal) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToList();
-        bool Excluded(string name) => patterns.Any(p => p.IsMatch(name));
+        bool Excluded(string name) => patterns.Any(p => p.IsMatch(name)) || options.OutOfScope(name);
 
         var source = await SqliteModel.ReadAsync(from, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);
         var target = await SqliteModel.ReadAsync(to, options.StateSchema, Excluded, cancellationToken).ConfigureAwait(false);

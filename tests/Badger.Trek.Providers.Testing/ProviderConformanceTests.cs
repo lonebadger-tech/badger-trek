@@ -221,6 +221,34 @@ public abstract class ProviderConformanceTests
     }
 
     [SkippableFact]
+    public async Task Verify_ignores_objects_outside_the_environments_scope()
+    {
+        await using var db = await RequireDatabaseAsync();
+        using var project = NewProject();
+        project.Change("t1", Dialect.CreateTable("t1"), Dialect.DropTable("t1"));
+        var scoped = db.Profile with { Scope = new SchemaScope([], ["other_app*", "*.other_app*"]) };
+        await using var e = await EngineAsync(db, project, scoped);
+        await e.Engine.DeployAsync(new DeployOptions());
+
+        await e.Session.ExecuteAsync(Dialect.CreateTable("other_app_orders"), null, CancellationToken.None);
+        var result = await e.Engine.VerifyAsync();
+        Assert.False(result.Drifted);
+        Assert.True(result.Ok);
+        Assert.DoesNotContain("other_app_orders", await e.Engine.CaptureSchemaAsync(), StringComparison.OrdinalIgnoreCase);
+
+        await e.Session.ExecuteAsync(Dialect.CreateTable("hotfix"), null, CancellationToken.None);
+        Assert.True((await e.Engine.VerifyAsync()).Drifted);
+
+        // Only the project's own table is in scope: the hotfix table is no longer drift once the fingerprint is recorded again.
+        var only = db.Profile with { Scope = new SchemaScope(["t1", "*.t1"], []) };
+        await using var e2 = await EngineAsync(db, project, only);
+        await e2.Engine.DeployAsync(new DeployOptions());
+        Assert.False((await e2.Engine.VerifyAsync()).Drifted);
+        Assert.Contains("t1", await e2.Engine.CaptureSchemaAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("hotfix", await e2.Engine.CaptureSchemaAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [SkippableFact]
     public async Task Deploy_after_a_revert_restores_a_repeatable_object_the_revert_dropped()
     {
         await using var db = await RequireDatabaseAsync();
