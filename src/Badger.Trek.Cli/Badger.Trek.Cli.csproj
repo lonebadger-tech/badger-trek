@@ -43,7 +43,9 @@
     <PackageProjectUrl>https://lonebadger.tech/badger-trek/</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
+    <!-- build/publish.sh passes ReleaseNotesFile: this version's notes from CHANGELOG.md, ending with the link. -->
     <PackageReleaseNotes>https://lonebadger.tech/badger-trek/releases/</PackageReleaseNotes>
+    <PackageReleaseNotes Condition="'$(ReleaseNotesFile)' != '' And Exists('$(ReleaseNotesFile)')">$([System.IO.File]::ReadAllText('$(ReleaseNotesFile)').Trim())</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/lonebadger-tech/badger-trek</RepositoryUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>

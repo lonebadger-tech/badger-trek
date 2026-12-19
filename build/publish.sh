@@ -2,7 +2,7 @@
 # Builds release artifacts for Badger Trek into ./artifacts:
 #   - self-contained single-file executables for each runtime (no .NET install needed)
 #   - a portable framework-dependent build (any OS with the .NET 10 runtime)
-#   - the .NET global tool package (Badger.Trek.<version>.nupkg)
+#   - the .NET global tool package (Badger.Trek.<version>.nupkg), with release notes from CHANGELOG.md
 #   - SHA256SUMS for everything
 # Usage: build/publish.sh [version]   (default: version from Directory.Build.props)
 set -euo pipefail
@@ -41,7 +41,9 @@ printf '@dotnet "%%~dp0trek.dll" %%*\r\n' > "$work/portable/trek.cmd"
 (cd "$work/portable" && zip -q -r -X "$out/badger-trek-$version-portable.zip" .)
 
 echo "== dotnet tool"
-dotnet pack "$cli" -c Release -o "$out" -p:Version="$version" -p:DebugType=none -v quiet
+# nuget.org shows the package's release notes: this version's CHANGELOG.md section and the link to the website.
+build/release-notes.sh "$version" > "$work/release-notes.txt"
+dotnet pack "$cli" -c Release -o "$out" -p:Version="$version" -p:DebugType=none -p:ReleaseNotesFile="$work/release-notes.txt" -v quiet
 
 (cd "$out" && shasum -a 256 * > SHA256SUMS)
 ls -lh "$out"
