@@ -1195,7 +1195,7 @@ public static partial class Commands
         return exitCode && !report.UpToDate ? NotUpToDate : Ok;
     }
 
-    public static async Task<int> Deploy(GlobalOptions g, string? to, bool dryRun, string? scriptPath, OrderingPolicy? ordering, bool yes, CancellationToken ct)
+    public static async Task<int> Deploy(GlobalOptions g, string? to, bool dryRun, string? scriptPath, OrderingPolicy? ordering, bool reapplyRepeatables, bool yes, CancellationToken ct)
     {
         await using var ctx = await Connect(g, ct);
         if (scriptPath is not null)
@@ -1213,7 +1213,7 @@ public static partial class Commands
         }
 
         g.Out.Muted($"deploying to {ctx.Session.Description} (environment {ctx.Environment.Name}){(dryRun ? " [dry run]" : string.Empty)}");
-        var result = await ctx.Engine.DeployAsync(new DeployOptions { To = to, DryRun = dryRun, Ordering = ordering }, ct);
+        var result = await ctx.Engine.DeployAsync(new DeployOptions { To = to, DryRun = dryRun, Ordering = ordering, ReapplyRepeatables = reapplyRepeatables }, ct);
         if (g.Out.Json)
         {
             g.Out.WriteJson(result);
@@ -1261,6 +1261,10 @@ public static partial class Commands
         else
         {
             g.Out.Success($"{(dryRun ? "would revert" : "reverted")} {result.Reverted.Count} change(s).");
+            if (!dryRun && result.Reverted.Count > 0)
+            {
+                g.Out.Muted("the next deploy runs every repeatable again, in case a revert script dropped an object one of them owns.");
+            }
         }
 
         return Ok;

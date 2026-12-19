@@ -221,6 +221,26 @@ public abstract class ProviderConformanceTests
     }
 
     [SkippableFact]
+    public async Task Deploy_after_a_revert_restores_a_repeatable_object_the_revert_dropped()
+    {
+        await using var db = await RequireDatabaseAsync();
+        using var project = NewProject();
+        project.Change("t1", Dialect.CreateTable("t1"), $"DROP VIEW v1;\n{Dialect.DropTable("t1")}");
+        project.Repeatable("views/v1.sql", Dialect.Repeatable("v1", 1));
+        await using var e = await EngineAsync(db, project);
+        await e.Engine.DeployAsync(new DeployOptions());
+        var before = await e.Engine.CaptureSchemaAsync();
+
+        await e.Engine.RevertAsync(new RevertOptions { All = true });
+        Assert.NotEqual(before, await e.Engine.CaptureSchemaAsync());
+
+        var result = await e.Engine.DeployAsync(new DeployOptions());
+        Assert.Equal(["views/v1.sql"], result.Repeatables);
+        Assert.Equal(before, await e.Engine.CaptureSchemaAsync());
+        Assert.Empty((await e.Engine.DeployAsync(new DeployOptions())).Repeatables);
+    }
+
+    [SkippableFact]
     public async Task Repeatable_revert_restores_the_previous_definition()
     {
         await using var db = await RequireDatabaseAsync();

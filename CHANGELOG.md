@@ -2,6 +2,16 @@
 
 All notable changes to Badger Trek. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The website's [version history](https://lonebadger.tech/badger-trek/releases/) has the full release notes.
 
+## 0.8.2 (December 2026)
+
+### Fixed
+
+- The first deploy after `trek revert` of a change runs every repeatable again, changed or not. A revert script can drop an object a repeatable owns (a procedure, a view over a dropped table); the repeatable's hash was unchanged, so the next deploy skipped it and the object stayed missing. The revert sets `reapply_repeatables` in the journal's meta table and the deploy clears it once every repeatable has run. Scripts no longer need to delete rows from trek's `repeatables` table to get this.
+
+### Added
+
+- `trek deploy --reapply-repeatables` runs every repeatable again on request, for objects dropped outside trek or a restored backup. Re-running an unchanged repeatable keeps its stored previous definition for `trek revert --repeatable`.
+
 ## 0.8.1 (December 2026)
 
 ### Security

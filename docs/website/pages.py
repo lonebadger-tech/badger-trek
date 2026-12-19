@@ -201,6 +201,15 @@ def releases():
     body = f"""
 <section class="release" id="v{VERSION}">
   <h2>Version {VERSION} <span class="date">{RELEASE_DATE}</span></h2>
+  <h3>Repeatables after a revert</h3>
+  <ul>
+    <li>The first deploy after <code>trek revert</code> of a change runs every repeatable again. Before, a view, procedure or function that a revert script dropped stayed missing, because its repeatable had not changed</li>
+    <li><code>trek deploy --reapply-repeatables</code> runs every repeatable again on request, for objects dropped outside trek</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.8.1">
+  <h2>Version 0.8.1 <span class="date">December 2026</span></h2>
   <h3>Security updates</h3>
   <ul>
     <li>Built with .NET 10.0.16, Microsoft's December 2026 security update. The standalone downloads include that runtime. The .NET tool and the portable build use the .NET 10 runtime installed on the machine: update it to 10.0.16 to get the same fixes</li>

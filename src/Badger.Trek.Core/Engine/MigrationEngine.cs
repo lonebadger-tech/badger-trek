@@ -22,6 +22,12 @@ public sealed record DeployOptions
 
     public bool SkipRepeatables { get; init; }
 
+    /// <summary>
+    /// Run every repeatable again, whether or not its text changed (for objects dropped outside trek, or a
+    /// restored backup). A deploy that follows a change revert does this on its own.
+    /// </summary>
+    public bool ReapplyRepeatables { get; init; }
+
     /// <summary>Deploy no changes, only repeatables (for building a copy of a database that has none).</summary>
     public bool OnlyRepeatables { get; init; }
 }
@@ -196,6 +202,13 @@ public sealed class MigrationEngine
     public const string EnvironmentMetaKey = "environment";
 
     /// <summary>
+    /// The meta key that is "1" from a change revert until the next deploy has run every repeatable again. A
+    /// revert script may drop an object a repeatable owns (a procedure, a view over a dropped table); the
+    /// repeatable's text has not changed, so its hash alone would never bring the object back.
+    /// </summary>
+    public const string ReapplyRepeatablesMetaKey = "reapply_repeatables";
+
+    /// <summary>
     /// Allow running against a database that was first deployed by a different environment name
     /// (e.g. a database restored from prod into test). The new name is recorded.
     /// </summary>
@@ -329,7 +342,7 @@ public sealed class MigrationEngine
 
         var repeatables = options.SkipRepeatables
             ? []
-            : await DeployRepeatablesAsync(options.DryRun, cancellationToken).ConfigureAwait(false);
+            : await DeployRepeatablesAsync(options.DryRun, options.ReapplyRepeatables, cancellationToken).ConfigureAwait(false);
 
         if (!options.DryRun && (deployed.Count > 0 || repeatables.Count > 0 || await SnapshotMissingAsync(cancellationToken).ConfigureAwait(false)))
         {
@@ -384,6 +397,12 @@ public sealed class MigrationEngine
         if (irreversible.Count > 0)
         {
             throw new MigrationException($"Cannot revert: {string.Join(", ", irreversible)} {(irreversible.Count == 1 ? "is" : "are")} irreversible (no revert script was deployed).");
+        }
+
+        if (!options.DryRun && toRevert.Count > 0)
+        {
+            // Set before the first script runs, so a revert that fails half way still leaves the mark.
+            await provider.StateStore.SetMetaAsync(session, Schema, ReapplyRepeatablesMetaKey, "1", cancellationToken).ConfigureAwait(false);
         }
 
         var reverted = new List<string>();
@@ -850,34 +869,39 @@ public sealed class MigrationEngine
         log.Success($"reverted {row.Name}");
     }
 
-    private async Task<IReadOnlyList<string>> DeployRepeatablesAsync(bool dryRun, CancellationToken cancellationToken)
+    /// <param name="reapply">Run every repeatable, not only those whose text changed.</param>
+    private async Task<IReadOnlyList<string>> DeployRepeatablesAsync(bool dryRun, bool reapply, CancellationToken cancellationToken)
     {
         if (project.Repeatables.Count == 0)
         {
             return [];
         }
 
-        var existing = dryRun && !await JournalExistsAsync(cancellationToken).ConfigureAwait(false)
-            ? new Dictionary<string, AppliedRepeatable>()
-            : (await provider.StateStore.GetRepeatablesAsync(session, Schema, cancellationToken).ConfigureAwait(false)).ToDictionary(r => r.Name, StringComparer.Ordinal);
+        var journal = !dryRun || await JournalExistsAsync(cancellationToken).ConfigureAwait(false);
+        var existing = journal
+            ? (await provider.StateStore.GetRepeatablesAsync(session, Schema, cancellationToken).ConfigureAwait(false)).ToDictionary(r => r.Name, StringComparer.Ordinal)
+            : new Dictionary<string, AppliedRepeatable>();
+        var marked = journal && string.Equals(await provider.StateStore.GetMetaAsync(session, Schema, ReapplyRepeatablesMetaKey, cancellationToken).ConfigureAwait(false), "1", StringComparison.Ordinal);
+        reapply |= marked;
 
         var applied = new List<string>();
         foreach (var script in project.Repeatables)
         {
             existing.TryGetValue(script.Name, out var previous);
-            if (previous is not null && string.Equals(previous.Hash, script.Hash, StringComparison.Ordinal))
+            var unchanged = previous is not null && string.Equals(previous.Hash, script.Hash, StringComparison.Ordinal);
+            if (unchanged && !reapply)
             {
                 continue;
             }
 
             if (dryRun)
             {
-                log.Info($"would apply repeatable {script.Name}");
+                log.Info($"would {(unchanged ? "re-apply" : "apply")} repeatable {script.Name}");
                 applied.Add(script.Name);
                 continue;
             }
 
-            log.Info($"applying repeatable {script.Name}");
+            log.Info($"{(unchanged ? "re-applying" : "applying")} repeatable {script.Name}");
             try
             {
                 await session.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
@@ -887,12 +911,13 @@ public sealed class MigrationEngine
                     Name = script.Name,
                     Hash = script.Hash,
                     Script = script.Script,
-                    PreviousHash = previous?.Hash,
-                    PreviousScript = previous?.Script,
+                    // Running the same text again keeps the earlier definition, so 'revert --repeatable' still has one to restore.
+                    PreviousHash = unchanged ? previous!.PreviousHash : previous?.Hash,
+                    PreviousScript = unchanged ? previous!.PreviousScript : previous?.Script,
                     AppliedAtUtc = DateTimeOffset.UtcNow,
                     AppliedBy = actor.User,
                 }, cancellationToken).ConfigureAwait(false);
-                await AppendEventAsync(MigrationEventKind.Repeatable, script.Name, script.Hash, null, null, cancellationToken).ConfigureAwait(false);
+                await AppendEventAsync(MigrationEventKind.Repeatable, script.Name, script.Hash, null, unchanged ? "re-applied unchanged" : null, cancellationToken).ConfigureAwait(false);
                 await session.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -902,6 +927,11 @@ public sealed class MigrationEngine
             }
 
             applied.Add(script.Name);
+        }
+
+        if (!dryRun && marked)
+        {
+            await provider.StateStore.SetMetaAsync(session, Schema, ReapplyRepeatablesMetaKey, "0", cancellationToken).ConfigureAwait(false);
         }
 
         return applied;

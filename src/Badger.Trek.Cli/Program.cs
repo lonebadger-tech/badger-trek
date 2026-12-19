@@ -89,8 +89,9 @@ var dryRun = new Option<bool>("--dry-run") { Description = "Show what would run 
 var deployScript = new Option<string?>("--script") { Description = "Write a reviewable SQL script of pending changes to this file instead of deploying." };
 var ordering = new Option<OrderingPolicy?>("--ordering") { Description = "Override the environment's ordering policy (dependency|strict)." };
 var yes = new Option<bool>("--yes", "-y") { Description = "Do not ask for confirmation (required in non-interactive runs against protected environments)." };
-var deploy = new Command("deploy", "Provision environment resources (Always Encrypted keys), then deploy pending changes and repeatables. The database must already exist.") { deployTo, dryRun, deployScript, ordering, yes };
-deploy.SetAction((r, ct) => Commands.Run(Globals(r), g => Commands.Deploy(g, r.GetValue(deployTo), r.GetValue(dryRun), r.GetValue(deployScript), r.GetValue(ordering), r.GetValue(yes), ct)));
+var reapplyRepeatables = new Option<bool>("--reapply-repeatables") { Description = "Run every repeatable again, even those whose text has not changed (for objects dropped outside trek). The deploy after a revert does this on its own." };
+var deploy = new Command("deploy", "Provision environment resources (Always Encrypted keys), then deploy pending changes and repeatables. The database must already exist.") { deployTo, dryRun, deployScript, ordering, reapplyRepeatables, yes };
+deploy.SetAction((r, ct) => Commands.Run(Globals(r), g => Commands.Deploy(g, r.GetValue(deployTo), r.GetValue(dryRun), r.GetValue(deployScript), r.GetValue(ordering), r.GetValue(reapplyRepeatables), r.GetValue(yes), ct)));
 root.Subcommands.Add(deploy);
 
 // revert

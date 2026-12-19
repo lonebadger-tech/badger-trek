@@ -101,7 +101,9 @@ again:
   object followed by a line holding only `/`.
 
 Name them by path, for example `repeatable/views/active_customer.sql`. trek applies them after the changes,
-whenever their text differs from what was last applied. When one repeatable uses another, declare it on the
+whenever their text differs from what was last applied. The deploy after `trek revert` of a change runs them
+all again, so a `revert.sql` may drop a view or procedure that a repeatable owns; never edit trek's own tables
+from a script to force that. When one repeatable uses another, declare it on the
 first line:
 
 ```

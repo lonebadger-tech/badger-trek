@@ -55,7 +55,7 @@ public sealed class SqliteConversionTests(Servers servers) : IDisposable
         Assert.Equal(0, await Commands.ConvertSchema(G(empty, source), project, to, from, null, false, [], false, CancellationToken.None));
         Target(project, environmentYaml);
         Assert.Equal(0, Commands.PlanCheck(G(project)));
-        Assert.Equal(0, await Commands.Deploy(G(project), null, false, null, null, true, CancellationToken.None));
+        Assert.Equal(0, await Commands.Deploy(G(project), null, false, null, null, false, true, CancellationToken.None));
         Assert.Equal(0, await Commands.ConvertData(G(empty, source), project, null, from, [], false, CancellationToken.None));
         Assert.Equal(0, await Commands.Verify(G(project), CancellationToken.None));
         return project;

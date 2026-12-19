@@ -347,6 +347,64 @@ public sealed class EngineTests : IDisposable
     }
 
     [Fact]
+    public async Task Deploy_after_a_change_revert_runs_unchanged_repeatables_again()
+    {
+        project.Change("a", "CREATE A", "DROP A").Repeatable("procs/p.sql", "PRINT p1");
+        await Engine().DeployAsync(new DeployOptions());
+        project.Repeatable("procs/p.sql", "PRINT p2");
+        await Engine().DeployAsync(new DeployOptions());
+
+        await Engine().RevertAsync(new RevertOptions { Last = 1, DryRun = true });
+        Assert.Empty((await Engine().DeployAsync(new DeployOptions())).Repeatables);
+
+        await Engine().RevertAsync(new RevertOptions { Last = 1 });
+        Assert.Equal(["procs/p.sql"], (await Engine().DeployAsync(new DeployOptions { DryRun = true })).Repeatables);
+        Assert.Empty((await Engine().DeployAsync(new DeployOptions { SkipRepeatables = true })).Repeatables);
+
+        var ran = db.Executed.Count;
+        var result = await Engine().DeployAsync(new DeployOptions());
+
+        Assert.Equal(["procs/p.sql"], result.Repeatables);
+        Assert.Equal("PRINT p2", db.Executed[^1]);
+        Assert.Equal(ran + 1, db.Executed.Count);
+        var row = db.Repeatables.Single();
+        Assert.Equal("PRINT p2", row.Script);
+        Assert.Equal("PRINT p1", row.PreviousScript);
+        Assert.Empty((await Engine().DeployAsync(new DeployOptions())).Repeatables);
+    }
+
+    [Fact]
+    public async Task A_failed_reapply_is_tried_again_on_the_next_deploy()
+    {
+        project.Change("a", "CREATE A", "DROP A").Repeatable("procs/ok.sql", "PRINT ok").Repeatable("procs/p.sql", "PRINT p");
+        await Engine().DeployAsync(new DeployOptions());
+        await Engine().RevertAsync(new RevertOptions { Last = 1 });
+
+        project.Repeatable("procs/p.sql", "FAIL");
+        await Assert.ThrowsAnyAsync<Exception>(() => Engine().DeployAsync(new DeployOptions()));
+        project.Repeatable("procs/p.sql", "PRINT p");
+
+        Assert.Equal(["procs/ok.sql", "procs/p.sql"], (await Engine().DeployAsync(new DeployOptions())).Repeatables);
+        Assert.Empty((await Engine().DeployAsync(new DeployOptions())).Repeatables);
+    }
+
+    [Fact]
+    public async Task Reapply_repeatables_runs_them_all_once_and_a_repeatable_revert_does_not_ask_for_it()
+    {
+        project.Change("a", "CREATE A", "DROP A").Repeatable("views/v.sql", "PRINT v1").Repeatable("views/w.sql", "PRINT w");
+        await Engine().DeployAsync(new DeployOptions());
+
+        Assert.Equal(["views/v.sql", "views/w.sql"], (await Engine().DeployAsync(new DeployOptions { ReapplyRepeatables = true })).Repeatables);
+        Assert.Null(db.Repeatables.Single(r => r.Name == "views/w.sql").PreviousScript);
+        Assert.Empty((await Engine().DeployAsync(new DeployOptions())).Repeatables);
+
+        project.Repeatable("views/v.sql", "PRINT v2");
+        await Engine().DeployAsync(new DeployOptions());
+        await Engine().RevertAsync(new RevertOptions { Repeatables = ["views/v.sql"] });
+        Assert.Equal(["views/v.sql"], (await Engine().DeployAsync(new DeployOptions())).Repeatables);
+    }
+
+    [Fact]
     public async Task Repeatable_revert_reapplies_the_previous_definition()
     {
         project.Change("a", "CREATE A", "DROP A").Repeatable("views/v.sql", "PRINT v1");

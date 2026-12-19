@@ -432,6 +432,8 @@ trek revert --repeatable views/vCustomer.sql   # put a view back to its previous
 
 <p>A revert script with a bug can be fixed after deploy without breaking certification; see {link("docs/fixing-changes/", "Fixing deployed changes")}. Repeatables are reverted one by one; see {link("docs/repeatables/#revert", "Repeatables")}.</p>
 
+<p>A revert script may drop a view, procedure or function that a repeatable owns, for example a view over the table it drops. The next deploy after a revert runs every repeatable again, so those objects come back; see {link("docs/repeatables/#reapply", "Repeatables")}.</p>
+
 <h2>Writing good revert scripts</h2>
 <ul>
   <li>Undo in reverse order of the deploy.</li>
@@ -641,6 +643,14 @@ def repeatables():
 <tr><td>SQLite</td><td><code>DROP VIEW IF EXISTS</code> / <code>DROP TRIGGER IF EXISTS</code>, then <code>CREATE</code></td></tr>
 </table>
 <p>After the changes in a deploy, trek applies every repeatable whose hash differs from the one it last applied, each in its own transaction.</p>
+
+<h2 id="reapply">Running them all again</h2>
+<p>Two deploys run every repeatable, changed or not:</p>
+<ul>
+  <li>The first deploy after <code>trek revert</code> of a change. A revert script may have dropped an object a repeatable owns, and the repeatable's text is the same as before, so its hash alone would not bring it back. If a repeatable fails in that deploy, the next one tries again.</li>
+  <li><code>trek deploy --reapply-repeatables</code>, for objects dropped outside trek or a database restored from a backup.</li>
+</ul>
+<p>Running an unchanged repeatable again keeps its stored previous definition, so <code>trek revert --repeatable</code> still goes back to the version before.</p>
 
 <h2>Order</h2>
 <p>Repeatables run in path order (ordinal), with declared dependencies first:</p>
@@ -1118,7 +1128,7 @@ def commands():
         ("plan check", "", "Validate plan, folders, lint and variable definitions. No database."),
         ("plan show", "", "Changes with script hashes and chain ids; the plan head. No database."),
         ("status", "[--exit-code]", "Plan versus database: pending, applied, edited, orphans, certified. --exit-code returns 3 when not up to date."),
-        ("deploy", "[--to change|@tag] [--dry-run] [--script file] [--ordering dependency|strict] [-y]", "Provision environment resources, deploy pending changes, apply changed repeatables, record a schema fingerprint. --script writes a reviewable SQL file instead."),
+        ("deploy", "[--to change|@tag] [--dry-run] [--script file] [--ordering dependency|strict] [--reapply-repeatables] [-y]", "Provision environment resources, deploy pending changes, apply changed repeatables (all of them after a revert, or with --reapply-repeatables), record a schema fingerprint. --script writes a reviewable SQL file instead."),
         ("revert", "--to x | --last n | --all | --repeatable name… [--dry-run] [-y] [--allow-variable-drift]", "Revert with the scripts stored at deploy time; --repeatable restores a repeatable's previous definition."),
         ("rebase", "--to x [-y] [--allow-variable-drift]", "Revert to x, then deploy to the head."),
         ("rework &lt;change&gt;", "[--as name] [-n|--note text]", "Add a change that supersedes a deployed one: a copy of its deploy script to edit, with a revert that restores it."),

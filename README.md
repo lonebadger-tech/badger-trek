@@ -87,7 +87,7 @@ rebuild-fulltext !notx                   @2026-11-04T09:15Z bob   # runs outside
 | `tag <name>` | Tag the last change |
 | `plan check` / `plan show` | Validate plan, folders and scripts (lint) / list hashes and chain ids. No database needed |
 | `status [--exit-code]` | Plan vs database: pending, applied, edited, orphaned, certified |
-| `deploy [--to x] [--dry-run] [--script file] [--ordering strict]` | Deploy pending changes and repeatables |
+| `deploy [--to x] [--dry-run] [--script file] [--ordering strict] [--reapply-repeatables]` | Deploy pending changes and repeatables; after a revert, or with `--reapply-repeatables`, every repeatable runs again |
 | `revert --to x \| --last n \| --all [-y]` | Revert using the scripts stored in the database |
 | `rebase --to x` | Revert to x, then redeploy to head |
 | `revert --repeatable views/v.sql` | Put a repeatable back to its previous definition |
