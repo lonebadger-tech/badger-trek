@@ -36,4 +36,6 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" artifacts/* --title "Badger Trek ${GITHUB_REF_NAME#v}" --notes "See https://lonebadger.tech/badger-trek/releases/"
+        run: |
+          build/release-notes.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/release-notes.txt"
+          gh release create "$GITHUB_REF_NAME" artifacts/* --title "Badger Trek ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/release-notes.txt"
