@@ -201,6 +201,15 @@ def releases():
     body = f"""
 <section class="release" id="v{VERSION}">
   <h2>Version {VERSION} <span class="date">{RELEASE_DATE}</span></h2>
+  <h3>Scope in generated changes</h3>
+  <ul>
+    <li><code>trek add --from-diff</code> and <code>trek diff-schema --script</code> apply <code>scope</code> to schemas and to objects that belong to no schema, so they no longer script another project's schema, sequences, types, partition functions or PostgreSQL extensions</li>
+    <li><code>trek diff-schema</code> warns when the recorded schema was captured under a different scope</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.9.0">
+  <h2>Version 0.9.0 <span class="date">December 2026</span></h2>
   <h3>Several projects in one database</h3>
   <ul>
     <li><code>scope:</code> in <code>trek.yaml</code> limits a project to the part of a database it owns: <code>include</code> and <code>exclude</code> lists of name patterns such as <code>billing</code>, <code>dbo.Billing_*</code> or <code>app.Order*</code>. <code>trek verify</code>, <code>trek diff-schema</code> and generated changes then see only those objects, so another project's deploy to the same database is no longer reported as drift. See <a href="{BASE}/docs/drift/#scope">Schema drift</a></li>

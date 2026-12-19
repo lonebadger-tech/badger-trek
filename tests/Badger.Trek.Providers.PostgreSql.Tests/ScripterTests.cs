@@ -170,6 +170,43 @@ public sealed class ScripterTests(PostgreSqlFixture fixture)
         Assert.Contains(script.Warnings, w => w.Contains("view public.v is defined by a repeatable script", StringComparison.Ordinal));
     }
 
+    [SkippableFact]
+    public async Task Another_projects_schemas_and_objects_outside_the_scope_are_not_scripted()
+    {
+        Skip.If(fixture.AdminConnectionString is null, fixture.UnavailableReason);
+        await using var a = await fixture.CreateDatabaseAsync();
+        await using var b = await fixture.CreateDatabaseAsync();
+        const string Mine = "CREATE SCHEMA billing;\nCREATE SCHEMA app;\nCREATE TABLE billing.invoice (id integer NOT NULL);\nCREATE TABLE app.billing_run (id integer NOT NULL);";
+        await RunAsync(a, Mine);
+        await RunAsync(b, Mine + """
+
+            ALTER TABLE billing.invoice ADD COLUMN total numeric;
+            CREATE SCHEMA sales;
+            COMMENT ON SCHEMA sales IS 'the sales app';
+            CREATE TABLE sales.orders (id integer NOT NULL);
+            CREATE TABLE app.sales_target (id integer NOT NULL);
+            CREATE SEQUENCE sales.order_no;
+            CREATE TYPE sales.state AS ENUM ('open', 'closed');
+            CREATE FUNCTION sales.one() RETURNS integer LANGUAGE sql AS 'SELECT 1';
+            CREATE VIEW sales.v AS SELECT id FROM sales.orders;
+            CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA sales;
+            CREATE PUBLICATION sales_pub FOR TABLE sales.orders;
+            """);
+
+        await using var from = await SessionAsync(a);
+        await using var to = await SessionAsync(b);
+        var script = await provider.Scripter.ScriptAsync(from, to, new SchemaScriptOptions
+        {
+            StateSchema = "trek",
+            Scope = new SchemaScope(["billing", "app.billing*"], []),
+        }, CancellationToken.None);
+
+        Assert.Equal(["+ column billing.invoice.total numeric"], script.Summary);
+        Assert.DoesNotContain("sales", script.Deploy, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("pgcrypto", script.Deploy, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("sales", script.Revert, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void Repeatable_scripts_own_the_routines_they_create()
     {

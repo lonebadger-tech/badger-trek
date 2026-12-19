@@ -2,6 +2,13 @@
 
 All notable changes to Badger Trek. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The website's [version history](https://lonebadger.tech/badger-trek/releases/) has the full release notes.
 
+## 0.9.1 (December 2026)
+
+### Fixed
+
+- Generated changes (`trek add --from-diff`, `trek diff-schema --script`) now apply `scope` to schemas and to objects that belong to no schema. Before, they could script another project's `CREATE SCHEMA`, sequences, types and synonyms, partition functions and schemes (SQL Server), or extensions, casts, event triggers, foreign servers, publications and default privileges (PostgreSQL). A partition scheme or function outside the scope is still scripted when a table in scope uses it.
+- `trek diff-schema` warns when the recorded schema was captured under a different `scope`, instead of listing everything that moved out of scope as removed.
+
 ## 0.9.0 (December 2026)
 
 ### Added

@@ -17,6 +17,8 @@ public sealed partial class SqlServerScripter : ISchemaScripter
         var excluded = Excluder(options);
         var source = await SqlServerModel.ReadAsync(from, options.StateSchema, excluded, cancellationToken).ConfigureAwait(false);
         var target = await SqlServerModel.ReadAsync(to, options.StateSchema, excluded, cancellationToken).ConfigureAwait(false);
+        Prune(source, options.Scope);
+        Prune(target, options.Scope);
         var owned = OwnedModules(options.RepeatableScripts);
 
         var deploy = new Generator(source, target, owned).Run();
@@ -38,6 +40,53 @@ public sealed partial class SqlServerScripter : ISchemaScripter
         }
 
         return owned;
+    }
+
+    /// <summary>
+    /// Takes what is outside the environment's scope out of a model: schemas, types, sequences and synonyms by name
+    /// (tables and modules were left out when it was read). Partition schemes and functions have no schema: they stay
+    /// when the scope names them or a table that is in scope uses them.
+    /// </summary>
+    private static void Prune(SqlServerModel model, Badger.Trek.Core.Configuration.SchemaScope scope)
+    {
+        if (scope.IsEverything)
+        {
+            return;
+        }
+
+        foreach (var schema in model.Schemas.Keys.Where(s => !scope.Contains(s)).ToList())
+        {
+            model.Schemas.Remove(schema);
+        }
+
+        static void Remove<T>(Dictionary<string, T> items, Func<T, ObjectName> name, Badger.Trek.Core.Configuration.SchemaScope scope)
+        {
+            foreach (var key in items.Where(kv => !scope.Contains($"{name(kv.Value).Schema}.{name(kv.Value).Name}")).Select(kv => kv.Key).ToList())
+            {
+                items.Remove(key);
+            }
+        }
+
+        Remove(model.TableTypes, t => t.Name, scope);
+        Remove(model.AliasTypes, t => t.Name, scope);
+        Remove(model.Sequences, s => s.Name, scope);
+        Remove(model.Synonyms, s => s.Name, scope);
+
+        var usedSchemes = model.Tables.Values
+            .SelectMany(t => new[] { t.DataSpace, t.PrimaryKey?.DataSpace }.Concat(t.Uniques.Select(u => u.DataSpace)).Concat(t.Indexes.Select(i => i.DataSpace)))
+            .Where(d => d?.PartitionColumn is not null)
+            .Select(d => d!.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var scheme in model.PartitionSchemes.Keys.Where(s => !scope.Contains(s) && !usedSchemes.Contains(s)).ToList())
+        {
+            model.PartitionSchemes.Remove(scheme);
+        }
+
+        var usedFunctions = model.PartitionSchemes.Values.Select(s => s.Function).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var function in model.PartitionFunctions.Keys.Where(f => !scope.Contains(f) && !usedFunctions.Contains(f)).ToList())
+        {
+            model.PartitionFunctions.Remove(function);
+        }
     }
 
     private static Func<ObjectName, bool> Excluder(SchemaScriptOptions options)

@@ -1469,6 +1469,11 @@ public static partial class Commands
             {
                 g.Out.Warn("the recorded schema was captured by an older version of trek with a different format; some differences may only be format (e.g. system-versioned tables, partitions).");
             }
+            if (await ctx.Engine.RecordedWithOtherScopeAsync(ct))
+            {
+                g.Out.Warn("the recorded schema was captured with a different 'scope' than this environment has now, so objects that moved in or out of scope show as differences; 'trek deploy' records it again.");
+            }
+
             rightDump = await ctx.Engine.CaptureSchemaAsync(ct);
             rightLabel = $"{ctx.Environment.Name} live";
         }
