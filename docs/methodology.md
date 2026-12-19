@@ -34,6 +34,8 @@ Shared development databases see merges in arbitrary order. Each profile picks a
 
 Repeatables keep their previous definition in `trek.repeatables`; `trek revert --repeatable <name>` re-applies it.
 
+A revert script may drop an object a repeatable owns (a procedure, or a view over a table the revert drops). The repeatable's text has not changed, so its hash would never bring the object back. Reverting a change therefore sets `reapply_repeatables` in `trek.meta`, and the next deploy runs every repeatable again, changed or not, then clears it. If one of them fails the mark stays, and the following deploy tries again. `trek deploy --reapply-repeatables` does the same on request, for objects dropped outside trek. Running an unchanged repeatable again keeps its stored previous definition.
+
 ## Fixing deployed changes
 
 A deployed change is immutable: any edit changes its hash, and deploy refuses the mismatch. Two ways forward:
